@@ -142,6 +142,33 @@ void main() {
         1);
   });
 
+  test('offline queue survives a flush while Firebase is unavailable',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    SyncService.setWorkspace('w-test');
+    final l = Loan(
+        id: 'q9',
+        personId: 'b01',
+        kind: 'borrow',
+        ordinal: '১ম বার',
+        amountTaka: 2500,
+        date: '2022-08-26',
+        promisedDate: null,
+        actualRepaymentDate: null,
+        note: '',
+        created: 0);
+    await SyncService.queueLoan(l);
+    await SyncService.flushQueue();
+    // Still queued: the next flush (when online) must retry it.
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(SyncService.queueKey);
+    expect(raw, isNotNull);
+    expect(raw, contains('q9'));
+    expect((await QardStore.load()).loans.where((x) => x.id == 'q9').length,
+        1);
+    SyncService.setWorkspace(null);
+  });
+
   test('last write wins on the same loan id', () {
     final older = Loan(
         id: 'q1',
