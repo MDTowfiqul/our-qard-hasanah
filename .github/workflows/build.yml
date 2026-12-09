@@ -22,7 +22,9 @@ jobs:
           cp -r test/. app/test/
       - name: Set up release signing
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > app/android/keystore.p12
+          B64="${{ secrets.KEYSTORE_B64_1 }}${{ secrets.KEYSTORE_B64_2 }}${{ secrets.KEYSTORE_B64_3 }}${{ secrets.KEYSTORE_B64_4 }}"
+          if [ "${#B64}" -ne 3580 ]; then echo "keystore base64 length is ${#B64}, expected 3580"; exit 1; fi
+          echo "$B64" | base64 -d -i > app/android/keystore.p12
           cat > app/android/key.properties <<'EOF'
           storePassword=${{ secrets.KEYSTORE_PASSWORD }}
           keyPassword=${{ secrets.KEY_PASSWORD }}
