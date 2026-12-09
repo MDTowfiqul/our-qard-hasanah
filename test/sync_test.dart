@@ -181,4 +181,26 @@ void main() {
     expect(payload['title'], contains('Tamim'));
     expect(payload['body'], contains('৳2,500'));
   });
+
+  test('members can add but cannot delete by default', () {
+    final w = Workspace(
+        id: 'w1',
+        name: 'Qard Hasanah',
+        accessKey: 'ABC123',
+        memberNames: ['Towfiqul', 'Tamim']);
+    expect(w.canAdd('Tamim'), isTrue);
+    expect(w.canDelete('Tamim'), isFalse);
+  });
+
+  test('the workspace creator (first member) can delete', () {
+    final w = Workspace(
+        id: 'w1',
+        name: 'Qard Hasanah',
+        accessKey: 'ABC123',
+        memberNames: ['Towfiqul', 'Tamim', 'Zahidul Islam', 'Nadim']);
+    expect(w.canDelete('Towfiqul'), isTrue);
+    expect(w.canAdd('Towfiqul'), isTrue);
+    expect(w.canDelete('Nadim'), isFalse);
+    expect(w.canAdd('Ainon'), isFalse);
+  });
 }

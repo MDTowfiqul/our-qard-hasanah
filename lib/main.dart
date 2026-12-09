@@ -18,6 +18,7 @@ import 'seed.dart';
 import 'store.dart';
 import 'sync/activity.dart';
 import 'sync/sync_service.dart';
+import 'sync/workspace.dart';
 import 'theme.dart';
 
 void main() async {
@@ -48,6 +49,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
   int _tab = 0;
   ThemeMode _themeMode = ThemeMode.system;
   bool _onboarded = false;
+  Workspace? _workspace;
 
   @override
   void initState() {
@@ -67,17 +69,24 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
     final onboarded = prefs.getBool('qard-hasanah-onboarded') ?? false;
     // Restore the joined workspace so queued writes go to it.
     final wsRaw = prefs.getString('qard-hasanah-workspace');
+    Workspace? workspace;
     if (wsRaw != null) {
       try {
-        SyncService.setWorkspace(
-            (jsonDecode(wsRaw) as Map<String, dynamic>)['id'] as String?);
+        workspace = Workspace.fromJson(jsonDecode(wsRaw) as Map<String, dynamic>);
+        SyncService.setWorkspace(workspace.id);
       } catch (_) {
         // Corrupt saved workspace: stay local-only.
       }
     }
+    // Restore who is using this device (Task 22 roles).
+    final memberName = prefs.getString('qard-hasanah-member-name');
+    if (memberName != null && memberName.isNotEmpty) {
+      SyncService.setMemberName(memberName);
+    }
     if (mounted) {
       setState(() {
         _store = store;
+        _workspace = workspace;
         _themeMode = switch (theme) {
           'light' => ThemeMode.light,
           'dark' => ThemeMode.dark,
@@ -116,11 +125,15 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
   void _openBorrower(Person person) {
     final store = _store;
     if (store == null) return;
+    // No workspace yet (local-only): deleting is allowed, as in
+    // Phase 1. In a workspace only the admin can delete (Task 22).
+    final canDelete = _workspace?.canDelete(SyncService.currentMemberName) ?? true;
     _navigatorKey.currentState?.push(
       MaterialPageRoute(
         builder: (_) => BorrowerDetailScreen(
           person: person,
           loans: store.loans,
+          canDelete: canDelete,
           onSaveLoan: (loan) async {
             final isNew = !store.loans.any((l) => l.id == loan.id);
             store.upsertLoan(loan);

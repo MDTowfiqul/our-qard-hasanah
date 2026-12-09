@@ -1,0 +1,64 @@
+// Firestore rules for Qard Hasanah (Task 22).
+//
+// PUBLISH: Firebase Console -> Firestore Database -> Rules -> paste
+// this file -> Publish. The rules file in the repo alone enforces
+// nothing.
+//
+// IMPORTANT LIMIT: this app has no Firebase Auth, so rules cannot
+// tell the admin (Towfiqul) from another member. What the rules DO
+// enforce:
+//   - Anyone who knows a workspace ID can read/write that workspace
+//     (the 6-character access key is the gate — keep it private).
+//   - Deletes are denied everywhere through the API: a member cannot
+//     delete a person or loan even by calling Firestore directly.
+//     Admin deletes stay local-only for now.
+//   - Basic shape validation on writes (loan amounts must be a
+//     positive integer in Taka, required fields must be strings).
+// The UI hides the Delete button for non-admins (Workspace.canDelete);
+// that is convenience, not enforcement — these rules are.
+// True per-member delete enforcement needs Firebase Auth (follow-up:
+// anonymous or email auth per member, then `allow delete: if
+// request.auth.token.name == resource.data.adminName` style checks).
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /workspaces/{workspaceId} {
+      // The workspace document itself (name, access key, members).
+      allow read, create, update: if true;
+      allow delete: if false;
+
+      match /persons/{personId} {
+        allow read: if true;
+        allow create, update: if request.resource.data.id is string
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0;
+        allow delete: if false;
+      }
+
+      match /loans/{loanId} {
+        allow read: if true;
+        allow create, update: if request.resource.data.amountTaka is int
+          && request.resource.data.amountTaka > 0
+          && request.resource.data.personId is string
+          && request.resource.data.id is string;
+        allow delete: if false;
+      }
+
+      match /activity/{eventId} {
+        allow read: if true;
+        allow create, update: if request.resource.data.actorName is string
+          && request.resource.data.action is string;
+        allow delete: if false;
+      }
+
+      match /members/{memberId} {
+        // FCM registration targets (Task 21).
+        allow read, create, update: if true;
+        allow delete: if false;
+      }
+    }
+  }
+}

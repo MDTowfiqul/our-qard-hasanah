@@ -322,6 +322,17 @@ class _WorkspaceSectionState extends State<_WorkspaceSection> {
     );
   }
 
+  Future<void> _setMember(String name) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('qard-hasanah-member-name', name);
+    SyncService.setMemberName(name);
+    final ws = _workspace;
+    if (ws != null) {
+      await SyncService.registerForPush(ws.id, name);
+    }
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final ws = _workspace;
@@ -351,6 +362,21 @@ class _WorkspaceSectionState extends State<_WorkspaceSection> {
         ListTile(
           title: Text(ws.name),
           subtitle: Text('চাবি: ${ws.accessKey}\nসদস্য: ${ws.memberNames.join(', ')}'),
+        ),
+        ListTile(
+          title: const Text('এই ডিভাইসটি কার?'),
+          subtitle: const Text('কার্যকলাপ ও মুছে ফেলার অধিকার এর উপর নির্ভর করে'),
+          trailing: DropdownButton<String>(
+            value: memberDisplayNames.contains(SyncService.currentMemberName)
+                ? SyncService.currentMemberName
+                : memberDisplayNames.first,
+            items: memberDisplayNames
+                .map((n) => DropdownMenuItem(value: n, child: Text(n)))
+                .toList(),
+            onChanged: (n) {
+              if (n != null) _setMember(n);
+            },
+          ),
         ),
         Text(SyncService.available
                 ? 'সিঙ্ক চালু আছে — এই ওয়ার্কস্পেসের তথ্য সব ডিভাইসে একই থাকবে।'

@@ -16,12 +16,16 @@ class BorrowerDetailScreen extends StatelessWidget {
     required this.loans,
     required this.onSaveLoan,
     required this.onDeleteLoan,
+    this.canDelete = true,
   });
 
   final Person person;
   final List<Loan> loans;
   final void Function(Loan) onSaveLoan;
   final void Function(Loan) onDeleteLoan;
+  /// False for non-admin members (Task 22): the delete button is
+  /// hidden. Local-only mode (no workspace) defaults to true.
+  final bool canDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -157,10 +161,12 @@ class BorrowerDetailScreen extends StatelessWidget {
           '${loan.note.isEmpty ? '' : '\nমন্তব্য: ${loan.note}'}',
         ),
         isThreeLine: true,
-        trailing: IconButton(
-          icon: const Icon(Icons.delete),
-          onPressed: () => onDeleteLoan(loan),
-        ),
+        trailing: canDelete
+            ? IconButton(
+                icon: const Icon(Icons.delete),
+                onPressed: () => onDeleteLoan(loan),
+              )
+            : null,
         onTap: () async {
           final saved = await showLoanDialog(context, person.id, loan);
           if (saved != null) onSaveLoan(saved);

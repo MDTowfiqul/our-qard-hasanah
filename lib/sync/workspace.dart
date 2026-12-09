@@ -2,6 +2,16 @@ import 'dart:math';
 
 import 'sync_service.dart';
 
+/// The four management members' display names (decided 2026-12-09).
+/// Used for the activity feed, push registration, and the "who are
+/// you" picker in Settings.
+const List<String> memberDisplayNames = [
+  'Towfiqul',
+  'Tamim',
+  'Zahidul Islam',
+  'Nadim',
+];
+
 /// Workspace + access key (Tasks 18–19). Keys are generated and
 /// validated locally; [joinWorkspace] looks the key up in Firestore
 /// when sync is available, and returns null while offline.
@@ -15,12 +25,24 @@ class Workspace {
     required this.name,
     required this.accessKey,
     required this.memberNames,
-  });
+    String? adminName,
+  }) : adminName = adminName ??
+            (memberNames.isNotEmpty ? memberNames.first : '');
 
   final String id;
   final String name;
   final String accessKey;
   final List<String> memberNames;
+
+  /// The workspace creator — the admin. Defaults to the first
+  /// member (the creator is listed first when a workspace is made).
+  final String adminName;
+
+  /// Any listed member can add and edit.
+  bool canAdd(String memberName) => memberNames.contains(memberName);
+
+  /// Only the admin (creator) can delete a person or a loan.
+  bool canDelete(String memberName) => memberName == adminName;
 
   factory Workspace.fromJson(Map<String, dynamic> j) => Workspace(
         id: j['id'] as String,
@@ -29,6 +51,7 @@ class Workspace {
         memberNames: ((j['memberNames'] as List?) ?? const <String>[])
             .map((e) => e.toString())
             .toList(),
+        adminName: j['adminName'] as String?,
       );
 
   Map<String, dynamic> toJson() => {
@@ -36,6 +59,7 @@ class Workspace {
         'name': name,
         'accessKey': accessKey,
         'memberNames': memberNames,
+        'adminName': adminName,
       };
 }
 

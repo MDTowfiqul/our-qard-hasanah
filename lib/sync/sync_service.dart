@@ -79,6 +79,15 @@ class SyncService {
     _currentWorkspaceId = workspaceId;
   }
 
+  /// Who is using this device (Task 22). Defaults to the workspace
+  /// creator; changed from the Settings member picker. Drives
+  /// [Workspace.canDelete] and push registration.
+  static String _currentMemberName = 'Towfiqul';
+  static String get currentMemberName => _currentMemberName;
+  static void setMemberName(String memberName) {
+    _currentMemberName = memberName;
+  }
+
   /// Pending writes (by loan/person ID) in SharedPreferences under
   /// `qard-hasanah-queue-v1`. Entries are maps
   /// `{type: 'loan'|'person', id: ..., workspaceId: ...}`.
