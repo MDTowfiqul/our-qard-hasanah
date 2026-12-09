@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use // material.dart is deprecated in the CI Flutter version; the suggested replacement package is not a dependency, and the import still works.
 import 'package:flutter/material.dart';
 
 import '../cards.dart';

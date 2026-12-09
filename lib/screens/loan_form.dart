@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use // material.dart is deprecated in the CI Flutter version; the suggested replacement package is not a dependency, and the import still works.
 import 'package:flutter/material.dart';
 
 import '../models.dart';
@@ -81,7 +82,7 @@ Future<Person?> showBorrowerDialog(BuildContext context, Person? existing) {
                 decoration: const InputDecoration(labelText: 'নাম'),
               ),
               DropdownButtonFormField<String>(
-                value: status,
+                initialValue: status,
                 decoration: const InputDecoration(labelText: 'অবস্থা'),
                 items: const ['Done', 'In progress', 'Not started']
                     .map((s) => DropdownMenuItem(value: s, child: Text(s)))

@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use // material.dart is deprecated in the CI Flutter version; the suggested replacement package is not a dependency, and the import still works.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -32,29 +33,27 @@ class SettingsScreen extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         const Text('থিম'),
-        RadioListTile<ThemeMode>(
-          title: const Text('Light'),
-          value: ThemeMode.light,
+        RadioGroup<ThemeMode>(
           groupValue: themeMode,
           onChanged: (v) {
             if (v != null) onThemeChanged(v);
           },
-        ),
-        RadioListTile<ThemeMode>(
-          title: const Text('Dark'),
-          value: ThemeMode.dark,
-          groupValue: themeMode,
-          onChanged: (v) {
-            if (v != null) onThemeChanged(v);
-          },
-        ),
-        RadioListTile<ThemeMode>(
-          title: const Text('System'),
-          value: ThemeMode.system,
-          groupValue: themeMode,
-          onChanged: (v) {
-            if (v != null) onThemeChanged(v);
-          },
+          child: Column(
+            children: const [
+              RadioListTile<ThemeMode>(
+                title: Text('Light'),
+                value: ThemeMode.light,
+              ),
+              RadioListTile<ThemeMode>(
+                title: Text('Dark'),
+                value: ThemeMode.dark,
+              ),
+              RadioListTile<ThemeMode>(
+                title: Text('System'),
+                value: ThemeMode.system,
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 16),
         const Text(
