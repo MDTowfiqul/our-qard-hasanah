@@ -14,6 +14,7 @@ import 'screens/principles_screen.dart';
 import 'screens/settings_screen.dart';
 import 'seed.dart';
 import 'store.dart';
+import 'sync/activity.dart';
 import 'theme.dart';
 
 void main() => runApp(const QardHasanahApp());
@@ -102,7 +103,19 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
           person: person,
           loans: store.loans,
           onSaveLoan: (loan) {
+            final isNew = !store.loans.any((l) => l.id == loan.id);
             store.upsertLoan(loan);
+            store.appendActivity(ActivityEvent(
+              id: 'e-${loan.id}-${DateTime.now().millisecondsSinceEpoch}',
+              actorName: 'You',
+              action: isNew
+                  ? 'added loan'
+                  : (loan.isRepaid ? 'recorded repayment' : 'edited loan'),
+              personId: person.id,
+              amountTaka: loan.amountTaka,
+              at: DateTime.now(),
+              personLabel: person.ordinalLabel,
+            ));
             _refresh();
           },
           onDeleteLoan: (loan) {
@@ -123,7 +136,19 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
           person: person,
           loans: store.loans,
           onSaveLoan: (loan) {
+            final isNew = !store.loans.any((l) => l.id == loan.id);
             store.upsertLoan(loan);
+            store.appendActivity(ActivityEvent(
+              id: 'e-${loan.id}-${DateTime.now().millisecondsSinceEpoch}',
+              actorName: 'You',
+              action: isNew
+                  ? 'added loan'
+                  : (loan.isRepaid ? 'recorded repayment' : 'edited loan'),
+              personId: person.id,
+              amountTaka: loan.amountTaka,
+              at: DateTime.now(),
+              personLabel: person.ordinalLabel,
+            ));
             _refresh();
           },
         ),
@@ -172,6 +197,15 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
       if (!mounted || !navContext.mounted) return;
       if (person != null) {
         store.upsertPerson(person);
+        store.appendActivity(ActivityEvent(
+          id: 'e-${person.id}-${DateTime.now().millisecondsSinceEpoch}',
+          actorName: 'You',
+          action: 'added borrower',
+          personId: person.id,
+          amountTaka: 0,
+          at: DateTime.now(),
+          personLabel: person.name,
+        ));
         await _refresh();
       }
     } else if (choice == 'loan') {
@@ -204,6 +238,15 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
         if (!mounted || !navContext.mounted) return;
         if (loan != null) {
           store.upsertLoan(loan);
+          store.appendActivity(ActivityEvent(
+            id: 'e-${loan.id}-${DateTime.now().millisecondsSinceEpoch}',
+            actorName: 'You',
+            action: 'added loan',
+            personId: person.id,
+            amountTaka: loan.amountTaka,
+            at: DateTime.now(),
+            personLabel: person.ordinalLabel,
+          ));
           await _refresh();
         }
       }

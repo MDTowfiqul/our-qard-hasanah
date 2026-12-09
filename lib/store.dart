@@ -3,17 +3,22 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
+import 'sync/activity.dart';
 
 /// Local store: one JSON document under SharedPreferences key
-/// `qard-hasanah-v1`, shape `{version: 1, persons: [...], loans: [...]}`.
-/// Same pattern as Our OS (`myos-v1`). No server, no account (Phase 1).
+/// `qard-hasanah-v1`, shape `{version: 1, persons: [...], loans: [...],
+/// activity: [...]}`. Same pattern as Our OS (`myos-v1`).
+/// No server, no account (Phase 1).
 class QardStore {
-  QardStore({required this.persons, required this.loans});
+  QardStore({required this.persons, required this.loans, List<ActivityEvent>? activity})
+      : activity = activity ?? [];
 
   static const String storageKey = 'qard-hasanah-v1';
 
   List<Person> persons;
   List<Loan> loans;
+  // Local activity feed (Task 17). Capped at 200 events, oldest dropped.
+  List<ActivityEvent> activity;
 
   static Future<QardStore> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -28,7 +33,13 @@ class QardStore {
       final loans = (data['loans'] as List)
           .map((e) => Loan.fromJson(e as Map<String, dynamic>))
           .toList();
-      return QardStore(persons: persons, loans: loans);
+      final activityJson = data['activity'];
+      final activity = activityJson is List
+          ? activityJson
+              .map((e) => ActivityEvent.fromJson(e as Map<String, dynamic>))
+              .toList()
+          : <ActivityEvent>[];
+      return QardStore(persons: persons, loans: loans, activity: activity);
     } catch (_) {
       // Corrupt JSON: fall back to empty lists, do not crash.
       return QardStore(persons: [], loans: []);
@@ -69,10 +80,19 @@ class QardStore {
     loans.removeWhere((e) => e.personId == id);
   }
 
+  /// Append an activity event, dropping the oldest once past 200.
+  void appendActivity(ActivityEvent e) {
+    activity.add(e);
+    while (activity.length > 200) {
+      activity.removeAt(0);
+    }
+  }
+
   String exportJson() => jsonEncode({
         'version': 1,
         'persons': persons.map((e) => e.toJson()).toList(),
         'loans': loans.map((e) => e.toJson()).toList(),
+        'activity': activity.map((e) => e.toJson()).toList(),
       });
 
   /// Replace state on success; return false on failure without
@@ -90,8 +110,15 @@ class QardStore {
       final newLoans = loansJson
           .map((e) => Loan.fromJson(e as Map<String, dynamic>))
           .toList();
+      final activityJson = data['activity'];
+      final newActivity = activityJson is List
+          ? activityJson
+              .map((e) => ActivityEvent.fromJson(e as Map<String, dynamic>))
+              .toList()
+          : <ActivityEvent>[];
       persons = newPersons;
       loans = newLoans;
+      activity = newActivity;
       return true;
     } catch (_) {
       return false;
