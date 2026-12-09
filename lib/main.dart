@@ -15,9 +15,16 @@ import 'screens/settings_screen.dart';
 import 'seed.dart';
 import 'store.dart';
 import 'sync/activity.dart';
+import 'sync/sync_service.dart';
 import 'theme.dart';
 
-void main() => runApp(const QardHasanahApp());
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Never throws: if Firebase is unavailable the app works offline
+  // on its local store (see SyncService.init).
+  await SyncService.init();
+  runApp(const QardHasanahApp());
+}
 
 /// কর্যে হাসানা / Qard Hasanah — interest-free loan tracker.
 /// Phase 1: local-first, offline, SharedPreferences JSON storage.

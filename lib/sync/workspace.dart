@@ -1,9 +1,14 @@
 import 'dart:math';
 
-/// Workspace + access key (Task 18). Local stub only: keys are generated
-/// and validated locally; the Firestore lookup lands in Task 19 (see
-/// TODO in [joinWorkspace]). Sync does not work yet — the Settings
-/// screen says so, and nothing here claims otherwise.
+import 'sync_service.dart';
+
+/// Workspace + access key (Tasks 18–19). Keys are generated and
+/// validated locally; [joinWorkspace] looks the key up in Firestore
+/// when sync is available, and returns null while offline.
+/// NOTE: this file imports sync_service.dart and sync_service.dart
+/// imports this file (for the [Workspace] type) — a circular import,
+/// which Dart allows; it keeps the Firestore lookup inside the sync
+/// layer instead of splitting it across files.
 class Workspace {
   Workspace({
     required this.id,
@@ -49,11 +54,9 @@ String generateAccessKey([Random? random]) {
 bool isValidAccessKey(String key) =>
     key.length == 6 && key.split('').every(_keyChars.contains);
 
-/// Local stub: validates the format only. Until Task 19 lands there is
-/// no workspace to look up, so every key returns null.
+/// Look the key up in Firestore when sync is available; while offline
+/// (or before Task 19) there is no workspace to find, so return null.
 Future<Workspace?> joinWorkspace(String accessKey) async {
   if (!isValidAccessKey(accessKey)) return null;
-  // TODO(Phase 2, Task 19): look the key up in Firestore `workspaces`
-  // and return the matching workspace.
-  return null;
+  return SyncService.findWorkspaceByKey(accessKey);
 }

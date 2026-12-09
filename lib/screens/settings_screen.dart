@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../store.dart';
+import '../sync/sync_service.dart';
 import '../sync/workspace.dart';
 import '../theme.dart';
 
@@ -172,10 +173,11 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-/// Workspace join / create (Task 18). Local stub only: a created
-/// workspace is saved on this device, and joining always reports that
-/// no workspace was found — real sync lands in Task 19. The UI never
-/// claims sync works.
+/// Workspace join / create (Task 18, wired to Firestore in Task 19).
+/// A created workspace is saved on this device and written to
+/// Firestore when sync is available, so other members can join with
+/// the key. Joining looks the key up in Firestore; while offline it
+/// reports that no workspace was found.
 class _WorkspaceSection extends StatefulWidget {
   const _WorkspaceSection();
 
@@ -257,8 +259,7 @@ class _WorkspaceSectionState extends State<_WorkspaceSection> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-              'এই চাবিটি দিয়ে কোনো ওয়ার্কস্পেস পাওয়া যায়নি — সিঙ্ক এখনো আসেনি (Phase 2)'),
+          content: Text('এই চাবিটি দিয়ে কোনো ওয়ার্কস্পেস পাওয়া যায়নি'),
         ),
       );
     }
@@ -273,6 +274,9 @@ class _WorkspaceSectionState extends State<_WorkspaceSection> {
       memberNames: const ['Towfiqul'],
     );
     await _save(ws);
+    // Write the workspace document to Firestore so other members can
+    // join with this key. No-op while Firebase is unavailable.
+    await SyncService.createWorkspace(ws);
     if (!mounted) return;
     showDialog<void>(
       context: context,
@@ -289,7 +293,9 @@ class _WorkspaceSectionState extends State<_WorkspaceSection> {
               style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            const Text('সিঙ্ক আসছে — Phase 2। এখনো শুধু এই ডিভাইসেই তথ্য থাকে।'),
+            Text(SyncService.available
+                ? 'সিঙ্ক চালু আছে — এই ওয়ার্কস্পেসের তথ্য সব ডিভাইসে একই থাকবে।'
+                : 'সিঙ্ক আসছে — Phase 2। এখনো শুধু এই ডিভাইসেই তথ্য থাকে।'),
           ],
         ),
         actions: [
@@ -316,7 +322,9 @@ class _WorkspaceSectionState extends State<_WorkspaceSection> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('সিঙ্ক আসছে — Phase 2। এখনো শুধু এই ডিভাইসেই তথ্য থাকে।'),
+          Text(SyncService.available
+                ? 'সিঙ্ক চালু আছে — এই ওয়ার্কস্পেসের তথ্য সব ডিভাইসে একই থাকবে।'
+                : 'সিঙ্ক আসছে — Phase 2। এখনো শুধু এই ডিভাইসেই তথ্য থাকে।'),
           ListTile(
             title: const Text('ওয়ার্কস্পেসে যোগ দিন'),
             trailing: const Icon(Icons.group_add),
@@ -337,7 +345,9 @@ class _WorkspaceSectionState extends State<_WorkspaceSection> {
           title: Text(ws.name),
           subtitle: Text('চাবি: ${ws.accessKey}\nসদস্য: ${ws.memberNames.join(', ')}'),
         ),
-        const Text('সিঙ্ক আসছে — Phase 2। এখনো শুধু এই ডিভাইসেই তথ্য থাকে।'),
+        Text(SyncService.available
+                ? 'সিঙ্ক চালু আছে — এই ওয়ার্কস্পেসের তথ্য সব ডিভাইসে একই থাকবে।'
+                : 'সিঙ্ক আসছে — Phase 2। এখনো শুধু এই ডিভাইসেই তথ্য থাকে।'),
         ListTile(
           title: const Text('ওয়ার্কস্পেস ছেড়ে দিন'),
           trailing: const Icon(Icons.logout),

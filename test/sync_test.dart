@@ -2,8 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:qard_hasanah/models.dart';
+import 'package:qard_hasanah/seed.dart';
 import 'package:qard_hasanah/store.dart';
 import 'package:qard_hasanah/sync/activity.dart';
+import 'package:qard_hasanah/sync/sync_service.dart';
 import 'package:qard_hasanah/sync/workspace.dart';
 
 void main() {
@@ -86,5 +88,35 @@ void main() {
     expect(back.id, 'w1');
     expect(back.accessKey, 'ABCDEF');
     expect(back.memberNames, ['Towfiqul', 'Tamim']);
+  });
+
+  test('sync service is initialised only when Firebase config is present',
+      () async {
+    // With the config compiled in, SyncService.init() completes.
+    // In tests there is no Firebase platform plugin, so the service
+    // reports unavailable — but init itself must complete normally
+    // and the app must keep working offline.
+    await SyncService.init();
+    expect(SyncService.configPresent, isTrue);
+  });
+
+  test('sync service options match the verified Firebase project', () {
+    expect(SyncService.firebaseOptions.projectId, 'qard-hasanah-a43c7');
+    expect(SyncService.firebaseOptions.appId,
+        '1:459340972317:android:01ddf6d85e26ff656261f4');
+    expect(SyncService.firebaseOptions.messagingSenderId, '459340972317');
+  });
+
+  test('streams are empty and pushes are no-ops when Firebase is unavailable',
+      () async {
+    await SyncService.init();
+    expect(SyncService.available, isFalse);
+    expect(await SyncService.personsStream('w1').first, isEmpty);
+    expect(await SyncService.loansStream('w1').first, isEmpty);
+    expect(await SyncService.activityStream('w1').first, isEmpty);
+    // Must complete normally, not throw.
+    await SyncService.pushPerson('w1', seedPersons().first);
+    await SyncService.pushLoan('w1', seedLoans().first);
+    expect(await SyncService.findWorkspaceByKey('ABCDEF'), isNull);
   });
 }
