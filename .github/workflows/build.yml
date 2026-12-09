@@ -20,6 +20,43 @@ jobs:
           cp pubspec.yaml app/pubspec.yaml
           cp analysis_options.yaml app/analysis_options.yaml
           cp -r test/. app/test/
+      - name: Set up release signing
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > app/android/keystore.p12
+          cat > app/android/key.properties <<'EOF'
+          storePassword=${{ secrets.KEYSTORE_PASSWORD }}
+          keyPassword=${{ secrets.KEY_PASSWORD }}
+          keyAlias=${{ secrets.KEY_ALIAS }}
+          storeFile=keystore.p12
+          EOF
+          python3 - <<'PYEOF'
+          p = 'app/android/app/build.gradle.kts'
+          s = open(p).read()
+          loader = """
+          val keystoreProperties = java.util.Properties()
+          val keystorePropertiesFile = rootProject.file("android/key.properties")
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
+          }
+          """
+          if 'keystoreProperties' not in s:
+              s = s.replace('android {', loader + '\nandroid {', 1)
+          signing = """
+              signingConfigs {
+                  create("release") {
+                      keyAlias = keystoreProperties["keyAlias"] as String
+                      keyPassword = keystoreProperties["keyPassword"] as String
+                      storeFile = rootProject.file("android/keystore.p12")
+                      storePassword = keystoreProperties["storePassword"] as String
+                  }
+              }
+          """
+          if 'create("release")' not in s:
+              s = s.replace('    buildTypes {', signing + '\n    buildTypes {', 1)
+          s = s.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
+          open(p, 'w').write(s)
+          print('signing config patched')
+          PYEOF
       - name: Analyse, test and build
         working-directory: app
         run: |
