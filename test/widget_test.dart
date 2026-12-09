@@ -113,8 +113,15 @@ void main() {
     await tester.tap(find.text('আমাদের মূলনীতি'));
     await tester.pumpAndSettle();
     expect(find.textContaining('আমাদের উদ্দেশ্য'), findsOneWidget);
-    expect(find.textContaining('সাক্ষী নীতি'), findsOneWidget);
+    // Members are at the top of the page; check them before scrolling
+    // down, since the ListView drops off-screen items from the tree.
     expect(find.text('মোঃ তৌফিকুল ইসলাম'), findsWidgets);
+    // Section 7 sits below the fold in the principles ListView.
+    await tester.scrollUntilVisible(
+      find.textContaining('সাক্ষী নীতি'),
+      200,
+    );
+    expect(find.textContaining('সাক্ষী নীতি'), findsOneWidget);
   });
 
   testWidgets('settings offers light, dark, and system theme',

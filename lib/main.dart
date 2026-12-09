@@ -166,10 +166,10 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
         ],
       ),
     );
-    if (!mounted) return;
+    if (!mounted || !navContext.mounted) return;
     if (choice == 'borrower') {
       final person = await showBorrowerDialog(navContext, null);
-      if (!mounted) return;
+      if (!mounted || !navContext.mounted) return;
       if (person != null) {
         store.upsertPerson(person);
         await _refresh();
@@ -190,7 +190,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
           ],
         ),
       );
-      if (!mounted) return;
+      if (!mounted || !navContext.mounted) return;
       if (person != null) {
         final count = store.loans
             .where((l) => l.personId == person.id && l.kind == 'borrow')
@@ -201,7 +201,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
           null,
           ordinal: loanOrdinal(count + 1),
         );
-        if (!mounted) return;
+        if (!mounted || !navContext.mounted) return;
         if (loan != null) {
           store.upsertLoan(loan);
           await _refresh();
