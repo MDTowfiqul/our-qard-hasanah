@@ -1,0 +1,332 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'models.dart';
+import 'screens/borrower_detail_screen.dart';
+import 'screens/borrowers_screen.dart';
+import 'screens/history_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/lenders_screen.dart';
+import 'screens/loan_form.dart';
+import 'screens/onboarding_screen.dart';
+import 'screens/principles_screen.dart';
+import 'screens/settings_screen.dart';
+import 'seed.dart';
+import 'store.dart';
+import 'theme.dart';
+
+void main() => runApp(const QardHasanahApp());
+
+/// কর্যে হাসানা / Qard Hasanah — interest-free loan tracker.
+/// Phase 1: local-first, offline, SharedPreferences JSON storage.
+class QardHasanahApp extends StatefulWidget {
+  const QardHasanahApp({super.key});
+
+  @override
+  State<QardHasanahApp> createState() => _QardHasanahAppState();
+}
+
+class _QardHasanahAppState extends State<QardHasanahApp> {
+  QardStore? _store;
+  bool _loading = true;
+  int _tab = 0;
+  ThemeMode _themeMode = ThemeMode.system;
+  bool _onboarded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final store = await QardStore.load();
+    if (store.persons.isEmpty) {
+      store.persons = seedPersons();
+      store.loans = seedLoans();
+      await store.save();
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final theme = prefs.getString('qard-hasanah-theme');
+    final onboarded = prefs.getBool('qard-hasanah-onboarded') ?? false;
+    if (mounted) {
+      setState(() {
+        _store = store;
+        _themeMode = switch (theme) {
+          'light' => ThemeMode.light,
+          'dark' => ThemeMode.dark,
+          _ => ThemeMode.system,
+        };
+        _onboarded = onboarded;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _refresh() async {
+    await _store?.save();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _setTheme(ThemeMode mode) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'qard-hasanah-theme',
+      switch (mode) {
+        ThemeMode.light => 'light',
+        ThemeMode.dark => 'dark',
+        ThemeMode.system => 'system',
+      },
+    );
+    if (mounted) setState(() => _themeMode = mode);
+  }
+
+  Future<void> _dismissOnboarding() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('qard-hasanah-onboarded', true);
+    if (mounted) setState(() => _onboarded = true);
+  }
+
+  void _openBorrower(Person person) {
+    final store = _store;
+    if (store == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => BorrowerDetailScreen(
+          person: person,
+          loans: store.loans,
+          onSaveLoan: (loan) {
+            store.upsertLoan(loan);
+            _refresh();
+          },
+          onDeleteLoan: (loan) {
+            store.deleteLoan(loan.id);
+            _refresh();
+          },
+        ),
+      ),
+    );
+  }
+
+  void _openLender(Person person) {
+    final store = _store;
+    if (store == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => LenderDetailScreen(
+          person: person,
+          loans: store.loans,
+          onSaveLoan: (loan) {
+            store.upsertLoan(loan);
+            _refresh();
+          },
+        ),
+      ),
+    );
+  }
+
+  void _openPrinciples() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(
+            backgroundColor: QardColors.teal,
+            foregroundColor: Colors.white,
+            title: const Text('আমাদের মূলনীতি'),
+          ),
+          body: const PrinciplesScreen(),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showAddChoice() async {
+    final store = _store;
+    if (store == null) return;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('যোগ করুন'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'borrower'),
+            child: const Text('নতুন ঋণ গ্রহণকারী'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'loan'),
+            child: const Text('ঋণ যোগ করুন'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (choice == 'borrower') {
+      final person = await showBorrowerDialog(context, null);
+      if (!mounted) return;
+      if (person != null) {
+        store.upsertPerson(person);
+        await _refresh();
+      }
+    } else if (choice == 'loan') {
+      final borrowers =
+          store.persons.where((p) => p.isBorrower).toList(growable: false);
+      final person = await showDialog<Person>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('কার জন্য ঋণ?'),
+          children: [
+            for (final p in borrowers)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, p),
+                child: Text(p.name),
+              ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (person != null) {
+        final count = store.loans
+            .where((l) => l.personId == person.id && l.kind == 'borrow')
+            .length;
+        final loan = await showLoanDialog(
+          context,
+          person.id,
+          null,
+          ordinal: loanOrdinal(count + 1),
+        );
+        if (!mounted) return;
+        if (loan != null) {
+          store.upsertLoan(loan);
+          await _refresh();
+        }
+      }
+    }
+  }
+
+  Widget _navButton(int index, IconData icon, String label) {
+    final selected = _tab == index;
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => _tab = index),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                color: selected ? QardColors.teal : Colors.grey,
+              ),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10,
+                  color: selected ? QardColors.teal : Colors.grey,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'কর্যে হাসানা',
+      theme: QardTheme.light(),
+      darkTheme: QardTheme.dark(),
+      themeMode: _themeMode,
+      home: Scaffold(
+        backgroundColor: QardColors.cream,
+        appBar: AppBar(
+          backgroundColor: QardColors.teal,
+          foregroundColor: Colors.white,
+          title: const Text('কর্যে হাসানা'),
+        ),
+        body: _loading || _store == null
+            ? const Center(child: CircularProgressIndicator())
+            : _body(_store!),
+        bottomNavigationBar: _loading || _store == null
+            ? null
+            : Container(
+                color: Theme.of(context).cardColor,
+                child: SafeArea(
+                  child: Row(
+                    children: [
+                      _navButton(0, Icons.home, 'হোম'),
+                      _navButton(1, Icons.people, 'ঋণ গ্রহণকারী'),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: InkWell(
+                            onTap: _showAddChoice,
+                            child: const CircleAvatar(
+                              radius: 26,
+                              backgroundColor: QardColors.orange,
+                              child: Icon(Icons.add,
+                                  color: Colors.white, size: 30),
+                            ),
+                          ),
+                        ),
+                      ),
+                      _navButton(2, Icons.handshake, 'ঋণ প্রদানকারী'),
+                      _navButton(3, Icons.history, 'লেনদেনের ইতিহাস'),
+                      _navButton(4, Icons.settings, 'সেটিংস'),
+                    ],
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget _body(QardStore store) {
+    switch (_tab) {
+      case 1:
+        return BorrowersScreen(
+          persons: store.persons,
+          loans: store.loans,
+          onOpenPerson: _openBorrower,
+        );
+      case 2:
+        return LendersScreen(
+          persons: store.persons,
+          loans: store.loans,
+          onOpenPerson: _openLender,
+        );
+      case 3:
+        return HistoryScreen(persons: store.persons, loans: store.loans);
+      case 4:
+        return SettingsScreen(
+          onThemeChanged: _setTheme,
+          store: store,
+          themeMode: _themeMode,
+          onOpenPrinciples: _openPrinciples,
+        );
+      case 0:
+      default:
+        return Column(
+          children: [
+            if (!_onboarded)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                child: OnboardingScreen(onDismiss: _dismissOnboarding),
+              ),
+            Expanded(
+              child: HomeScreen(
+                persons: store.persons,
+                loans: store.loans,
+                onOpenPerson: _openBorrower,
+                onOpenPrinciples: _openPrinciples,
+              ),
+            ),
+          ],
+        );
+    }
+  }
+}
