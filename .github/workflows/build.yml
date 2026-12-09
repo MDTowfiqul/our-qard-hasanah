@@ -31,12 +31,13 @@ jobs:
           keyAlias=${{ secrets.KEY_ALIAS }}
           storeFile=keystore.p12
           EOF
+          grep -q '^keyAlias=' app/android/key.properties && grep -q '^keyPassword=' app/android/key.properties && grep -q '^storePassword=' app/android/key.properties || { echo "key.properties is missing keys"; exit 1; }
           python3 - <<'PYEOF'
           p = 'app/android/app/build.gradle.kts'
           s = open(p).read()
           loader = """
           val keystoreProperties = Properties()
-          val keystorePropertiesFile = rootProject.file("android/key.properties")
+          val keystorePropertiesFile = rootProject.file("key.properties")
           if (keystorePropertiesFile.exists()) {
               keystoreProperties.load(FileInputStream(keystorePropertiesFile))
           }
@@ -49,7 +50,7 @@ jobs:
                   create("release") {
                       keyAlias = keystoreProperties["keyAlias"] as String
                       keyPassword = keystoreProperties["keyPassword"] as String
-                      storeFile = rootProject.file("android/keystore.p12")
+                      storeFile = rootProject.file("keystore.p12")
                       storePassword = keystoreProperties["storePassword"] as String
                   }
               }
