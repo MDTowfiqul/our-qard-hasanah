@@ -22,6 +22,7 @@ import 'sync/activity.dart';
 import 'sync/sync_service.dart';
 import 'sync/workspace.dart';
 import 'theme.dart';
+import 'widgets/qard_components.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -287,12 +288,29 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
     _navigatorKey.currentState?.push(
       MaterialPageRoute(
         builder: (_) => Scaffold(
-          appBar: AppBar(
-            backgroundColor: QardColors.teal,
-            foregroundColor: Colors.white,
-            title: const Text('আমাদের মূলনীতি'),
-          ),
+          appBar: AppBar(title: const Text('আমাদের মূলনীতি')),
           body: const PrinciplesScreen(),
+        ),
+      ),
+    );
+  }
+
+  /// Settings lives as a pushed page (Expensy "More" pattern): the
+  /// nav bar keeps the 5 daily destinations; settings opens from the
+  /// AppBar action instead of taking a sixth tab.
+  void _openSettings() {
+    final store = _store;
+    if (store == null) return;
+    _navigatorKey.currentState?.push(
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('সেটিংস')),
+          body: SettingsScreen(
+            onThemeChanged: _setTheme,
+            store: store,
+            themeMode: _themeMode,
+            onOpenPrinciples: _openPrinciples,
+          ),
         ),
       ),
     );
@@ -302,20 +320,29 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
     final store = _store;
     final navContext = _navigatorKey.currentContext;
     if (store == null || navContext == null) return;
-    final choice = await showDialog<String>(
+    final choice = await showModalBottomSheet<String>(
       context: navContext,
-      builder: (context) => SimpleDialog(
-        title: const Text('যোগ করুন'),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context, 'borrower'),
-            child: const Text('নতুন ঋণ গ্রহণকারী'),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context, 'loan'),
-            child: const Text('ঋণ যোগ করুন'),
-          ),
-        ],
+      builder: (context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SheetHeader(title: 'যোগ করুন'),
+            ListTile(
+              leading: const Icon(Icons.person_add_outlined),
+              title: const Text('নতুন ঋণ গ্রহণকারী'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.pop(context, 'borrower'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.add_circle_outline),
+              title: const Text('ঋণ যোগ করুন'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.pop(context, 'loan'),
+            ),
+          ],
+        ),
       ),
     );
     if (!mounted || !navContext.mounted) return;
@@ -339,17 +366,33 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
     } else if (choice == 'loan') {
       final borrowers =
           store.persons.where((p) => p.isBorrower).toList(growable: false);
-      final person = await showDialog<Person>(
+      final person = await showModalBottomSheet<Person>(
         context: navContext,
-        builder: (context) => SimpleDialog(
-          title: const Text('কার জন্য ঋণ?'),
-          children: [
-            for (final p in borrowers)
-              SimpleDialogOption(
-                onPressed: () => Navigator.pop(context, p),
-                child: Text(p.name),
+        isScrollControlled: true,
+        builder: (context) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SheetHeader(title: 'কার জন্য ঋণ?'),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: borrowers.length,
+                  itemBuilder: (context, i) {
+                    final p = borrowers[i];
+                    return ListTile(
+                      leading: PersonAvatar(p.name),
+                      title: Text(p.name),
+                      subtitle: Text(p.ordinalLabel),
+                      onTap: () => Navigator.pop(context, p),
+                    );
+                  },
+                ),
               ),
-          ],
+            ],
+          ),
         ),
       );
       if (!mounted || !navContext.mounted) return;
@@ -382,37 +425,6 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
     }
   }
 
-  Widget _navButton(int index, IconData icon, String label) {
-    final selected = _tab == index;
-    return Expanded(
-      child: InkWell(
-        onTap: () => setState(() => _tab = index),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                color: selected ? QardColors.teal : Colors.grey,
-              ),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10,
-                  color: selected ? QardColors.teal : Colors.grey,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -422,45 +434,59 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
       darkTheme: QardTheme.dark(),
       themeMode: _themeMode,
       home: Scaffold(
-        backgroundColor: QardColors.cream,
         appBar: AppBar(
-          backgroundColor: QardColors.teal,
-          foregroundColor: Colors.white,
           title: const Text('কর্যে হাসানা'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.settings_outlined),
+              tooltip: 'সেটিংস',
+              onPressed: _loading || _store == null ? null : _openSettings,
+            ),
+          ],
         ),
         body: _loading || _store == null
             ? const Center(child: CircularProgressIndicator())
             : _body(_store!),
+        floatingActionButton: _loading || _store == null
+            ? null
+            : FloatingActionButton(
+                onPressed: _showAddChoice,
+                tooltip: 'যোগ করুন',
+                child: const Icon(Icons.add, size: 30),
+              ),
+        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         bottomNavigationBar: _loading || _store == null
             ? null
-            : Container(
-                color: Theme.of(context).cardColor,
-                child: SafeArea(
-                  child: Row(
-                    children: [
-                      _navButton(0, Icons.home, 'হোম'),
-                      _navButton(1, Icons.people, 'ঋণ গ্রহণকারী'),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: InkWell(
-                            onTap: _showAddChoice,
-                            child: const CircleAvatar(
-                              radius: 26,
-                              backgroundColor: QardColors.orange,
-                              child: Icon(Icons.add,
-                                  color: Colors.white, size: 30),
-                            ),
-                          ),
-                        ),
-                      ),
-                      _navButton(2, Icons.handshake, 'ঋণ প্রদানকারী'),
-                      _navButton(3, Icons.history, 'লেনদেনের ইতিহাস'),
-                      _navButton(4, Icons.notifications, 'Activity'),
-                      _navButton(5, Icons.settings, 'সেটিংস'),
-                    ],
+            : NavigationBar(
+                selectedIndex: _tab,
+                onDestinationSelected: (i) => setState(() => _tab = i),
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.home_outlined),
+                    selectedIcon: Icon(Icons.home),
+                    label: 'হোম',
                   ),
-                ),
+                  NavigationDestination(
+                    icon: Icon(Icons.people_outlined),
+                    selectedIcon: Icon(Icons.people),
+                    label: 'ঋণ গ্রহণকারী',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.handshake_outlined),
+                    selectedIcon: Icon(Icons.handshake),
+                    label: 'ঋণ প্রদানকারী',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.history_outlined),
+                    selectedIcon: Icon(Icons.history),
+                    label: 'ইতিহাস',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.notifications_outlined),
+                    selectedIcon: Icon(Icons.notifications),
+                    label: 'Activity',
+                  ),
+                ],
               ),
       ),
     );
@@ -484,13 +510,6 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
         return HistoryScreen(persons: store.persons, loans: store.loans);
       case 4:
         return ActivityScreen(events: _activityEvents(store));
-      case 5:
-        return SettingsScreen(
-          onThemeChanged: _setTheme,
-          store: store,
-          themeMode: _themeMode,
-          onOpenPrinciples: _openPrinciples,
-        );
       case 0:
       default:
         return Column(

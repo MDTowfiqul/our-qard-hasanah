@@ -14,32 +14,52 @@ class OnboardingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      color: QardColors.mint,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'কর্যে হাসানায় স্বাগতম',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer.withAlpha(102),
+        borderRadius: BorderRadius.circular(QardRadii.card),
+        border: Border.all(color: scheme.primary.withAlpha(77)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'কর্যে হাসানায় স্বাগতম',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: QardSpacing.item),
+          _point(context, Icons.edit_note_outlined,
+              'ঋণ লিখে রাখুন — পরিমাণ, তারিখ, ওয়াদা'),
+          _point(context, Icons.credit_card_outlined,
+              'বকেয়া ও কার্ড এক নজরে দেখুন'),
+          _point(context, Icons.sync_outlined,
+              'ওয়ার্কস্পেসে যোগ দিলে সব ডিভাইসে লাইভ সিঙ্ক'),
+          const SizedBox(height: QardSpacing.item),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton(
+              onPressed: onDismiss,
+              child: const Text('শুরু করুন'),
             ),
-            const SizedBox(height: 8),
-            const Text('• ঋণ লিখে রাখুন — পরিমাণ, তারিখ, ওয়াদা'),
-            const Text('• বকেয়া ও কার্ড এক নজরে দেখুন'),
-            const Text('• ওয়ার্কস্পেসে যোগ দিলে সব ডিভাইসে লাইভ সিঙ্ক'),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: ElevatedButton(
-                onPressed: onDismiss,
-                child: const Text('শুরু করুন'),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _point(BuildContext context, IconData icon, String text) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: scheme.primary),
+          const SizedBox(width: QardSpacing.tight),
+          Expanded(child: Text(text)),
+        ],
       ),
     );
   }

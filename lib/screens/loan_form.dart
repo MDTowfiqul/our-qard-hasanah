@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../models.dart';
+import '../widgets/qard_components.dart';
 
 /// Amount must be a positive integer in Taka. Returns an error string
 /// for 0, negative, decimal, dollar, or comma-formatted input, and null
@@ -48,7 +49,96 @@ Future<DateTime?> _pickDate(BuildContext context, DateTime initial) =>
       lastDate: DateTime(2100),
     );
 
-/// Add/edit borrower dialog. Collects the profile half of the 11
+/// Bottom-sheet shell for the add/edit forms (Expensy pattern: forms
+/// slide up as sheets, never as centered dialogs). Draggable, scrolls
+/// above the keyboard, full-width primary action at the bottom.
+Widget _sheetScaffold({
+  required String title,
+  String? subtitle,
+  required List<Widget> fields,
+  String? error,
+  required VoidCallback onCancel,
+  required VoidCallback onSave,
+}) {
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SheetHeader(title: title, subtitle: subtitle),
+        Flexible(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ...fields,
+                if (error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      error,
+                      style: const TextStyle(color: Colors.red),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: onCancel,
+                child: const Text('বাতিল'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton(
+                onPressed: onSave,
+                child: const Text('সংরক্ষণ'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+  /// Shared date field: tap opens the date picker (Expensy
+  /// FintechDateField pattern — the field itself is the picker).
+  Widget _dateField({
+    required BuildContext context,
+    required TextEditingController controller,
+    required String label,
+    required void Function() refresh,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: TextField(
+        controller: controller,
+        readOnly: true,
+        decoration: InputDecoration(
+          labelText: label,
+          suffixIcon: const Icon(Icons.calendar_today_outlined),
+        ),
+        onTap: () async {
+          final initial =
+              DateTime.tryParse(controller.text) ?? DateTime.now();
+          final picked = await _pickDate(context, initial);
+          if (picked != null) {
+            controller.text = _fmt(picked);
+            refresh();
+          }
+        },
+      ),
+    );
+  }
+
+/// Add/edit borrower sheet. Collects the profile half of the 11
 /// registration fields: নাম, পিতা/স্বামীর নাম, সাক্ষীর নাম,
 /// সাক্ষীর মোবাইল নম্বর, বর্তমান ঠিকানা, স্থায়ী ঠিকানা, খরচের খাত,
 /// ঋণ গ্রহনকারীর মোবাইল নম্বর. Name is required.
@@ -68,110 +158,103 @@ Future<Person?> showBorrowerDialog(BuildContext context, Person? existing) {
   var status = existing?.status ?? 'Not started';
   String? error;
 
-  return showDialog<Person>(
+  return showModalBottomSheet<Person>(
     context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
     builder: (context) => StatefulBuilder(
-      builder: (context, setState) => AlertDialog(
-        title: Text(existing == null ? 'নতুন ঋণ গ্রহণকারী' : 'ঋণ গ্রহণকারী সম্পাদনা'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: name,
-                decoration: const InputDecoration(labelText: 'নাম'),
-              ),
-              DropdownButtonFormField<String>(
-                initialValue: status,
-                decoration: const InputDecoration(labelText: 'অবস্থা'),
-                items: const ['Done', 'In progress', 'Not started']
-                    .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                    .toList(),
-                onChanged: (v) => setState(() => status = v ?? status),
-              ),
-              TextField(
-                controller: father,
-                decoration:
-                    const InputDecoration(labelText: 'পিতা/স্বামীর নাম'),
-              ),
-              TextField(
-                controller: witness,
-                decoration: const InputDecoration(labelText: 'সাক্ষীর নাম'),
-              ),
-              TextField(
-                controller: witnessPhone,
-                keyboardType: TextInputType.phone,
-                decoration:
-                    const InputDecoration(labelText: 'সাক্ষীর মোবাইল নম্বর'),
-              ),
-              TextField(
-                controller: present,
-                decoration: const InputDecoration(labelText: 'বর্তমান ঠিকানা'),
-              ),
-              TextField(
-                controller: permanent,
-                decoration: const InputDecoration(labelText: 'স্থায়ী ঠিকানা'),
-              ),
-              TextField(
-                controller: expense,
-                decoration: const InputDecoration(labelText: 'খরচের খাত'),
-              ),
-              TextField(
-                controller: phone,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                    labelText: 'ঋণ গ্রহনকারীর মোবাইল নম্বর'),
-              ),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(error!,
-                      style: const TextStyle(color: Colors.red)),
-                ),
-            ],
-          ),
+      builder: (context, setState) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('বাতিল'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              if (name.text.trim().isEmpty) {
-                setState(() => error = 'নাম লিখুন');
-                return;
-              }
-              Navigator.pop(
-                context,
-                Person(
-                  id: existing?.id ?? uid(),
-                  ordinalLabel: existing?.ordinalLabel ?? 'নতুন ব্যক্তি',
-                  name: name.text.trim(),
-                  status: status,
-                  phone: phone.text.trim(),
-                  fatherOrHusbandName: father.text.trim(),
-                  expenseCategory: expense.text.trim(),
-                  witnessName: witness.text.trim(),
-                  witnessPhone: witnessPhone.text.trim(),
-                  presentAddress: present.text.trim(),
-                  permanentAddress: permanent.text.trim(),
-                  totalTaka: existing?.totalTaka,
-                  roles: existing?.roles ?? {'borrower'},
-                  created: existing?.created ??
-                      DateTime.now().millisecondsSinceEpoch,
-                ),
-              );
-            },
-            child: const Text('সংরক্ষণ'),
-          ),
-        ],
+        child: _sheetScaffold(
+          title: existing == null
+              ? 'নতুন ঋণ গ্রহণকারী'
+              : 'ঋণ গ্রহণকারী সম্পাদনা',
+          fields: [
+            TextField(
+              controller: name,
+              decoration: const InputDecoration(labelText: 'নাম'),
+            ),
+            const SizedBox(height: 4),
+            DropdownButtonFormField<String>(
+              initialValue: status,
+              decoration: const InputDecoration(labelText: 'অবস্থা'),
+              items: const ['Done', 'In progress', 'Not started']
+                  .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                  .toList(),
+              onChanged: (v) => setState(() => status = v ?? status),
+            ),
+            const SizedBox(height: 4),
+            TextField(
+              controller: father,
+              decoration:
+                  const InputDecoration(labelText: 'পিতা/স্বামীর নাম'),
+            ),
+            TextField(
+              controller: witness,
+              decoration: const InputDecoration(labelText: 'সাক্ষীর নাম'),
+            ),
+            TextField(
+              controller: witnessPhone,
+              keyboardType: TextInputType.phone,
+              decoration:
+                  const InputDecoration(labelText: 'সাক্ষীর মোবাইল নম্বর'),
+            ),
+            TextField(
+              controller: present,
+              decoration: const InputDecoration(labelText: 'বর্তমান ঠিকানা'),
+            ),
+            TextField(
+              controller: permanent,
+              decoration: const InputDecoration(labelText: 'স্থায়ী ঠিকানা'),
+            ),
+            TextField(
+              controller: expense,
+              decoration: const InputDecoration(labelText: 'খরচের খাত'),
+            ),
+            TextField(
+              controller: phone,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                  labelText: 'ঋণ গ্রহনকারীর মোবাইল নম্বর'),
+            ),
+          ],
+          error: error,
+          onCancel: () => Navigator.pop(context),
+          onSave: () {
+            if (name.text.trim().isEmpty) {
+              setState(() => error = 'নাম লিখুন');
+              return;
+            }
+            Navigator.pop(
+              context,
+              Person(
+                id: existing?.id ?? uid(),
+                ordinalLabel: existing?.ordinalLabel ?? 'নতুন ব্যক্তি',
+                name: name.text.trim(),
+                status: status,
+                phone: phone.text.trim(),
+                fatherOrHusbandName: father.text.trim(),
+                expenseCategory: expense.text.trim(),
+                witnessName: witness.text.trim(),
+                witnessPhone: witnessPhone.text.trim(),
+                presentAddress: present.text.trim(),
+                permanentAddress: permanent.text.trim(),
+                totalTaka: existing?.totalTaka,
+                roles: existing?.roles ?? {'borrower'},
+                created: existing?.created ??
+                    DateTime.now().millisecondsSinceEpoch,
+              ),
+            );
+          },
+        ),
       ),
     ),
   );
 }
 
-/// Add/edit loan dialog. Collects the loan half of the registration
+/// Add/edit loan sheet. Collects the loan half of the registration
 /// fields: ঋণের পরিমাণ, ঋণ গ্রহনের তারিখ, ঋণ পরিশোধের তারিখ
 /// (promised), plus মন্তব্য and the actual repayment date when editing.
 /// For `kind == 'lend'` only amount + given date are shown.
@@ -194,121 +277,91 @@ Future<Loan?> showLoanDialog(
   final note = TextEditingController(text: existing?.note ?? '');
   String? error;
 
-  Future<void> pick(TextEditingController controller) async {
-    final initial =
-        DateTime.tryParse(controller.text) ?? DateTime.now();
-    final picked = await _pickDate(context, initial);
-    if (picked != null) controller.text = _fmt(picked);
-  }
-
-  return showDialog<Loan>(
+  return showModalBottomSheet<Loan>(
     context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
     builder: (context) => StatefulBuilder(
-      builder: (context, setState) => AlertDialog(
-        title: Text(existing == null ? 'নতুন ঋণ' : 'ঋণ সম্পাদনা'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: amount,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'ঋণের পরিমাণ (৳)'),
-              ),
-              TextField(
-                controller: taken,
-                readOnly: true,
-                decoration: InputDecoration(
-                    labelText:
-                        isLend ? 'ঋণ প্রদানের তারিখ' : 'ঋণ গ্রহনের তারিখ'),
-                onTap: () async {
-                  await pick(taken);
-                  setState(() {});
-                },
-              ),
-              if (!isLend)
-                TextField(
-                  controller: promised,
-                  readOnly: true,
-                  decoration: const InputDecoration(
-                      labelText: 'ঋণ পরিশোধের তারিখ (ওয়াদা)'),
-                  onTap: () async {
-                    await pick(promised);
-                    setState(() {});
-                  },
-                ),
-              if (!isLend)
-                TextField(
-                  controller: actual,
-                  readOnly: true,
-                  decoration: const InputDecoration(
-                      labelText: 'ঋণ পরিশোধের তারিখ (প্রকৃত)'),
-                  onTap: () async {
-                    await pick(actual);
-                    setState(() {});
-                  },
-                ),
-              if (!isLend)
-                TextField(
-                  controller: note,
-                  decoration: const InputDecoration(labelText: 'মন্তব্য'),
-                ),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(error!,
-                      style: const TextStyle(color: Colors.red)),
-                ),
-            ],
-          ),
+      builder: (context, setState) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('বাতিল'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final amountError = validateAmount(amount.text);
-              if (amountError != null) {
-                setState(() => error = amountError);
-                return;
-              }
-              final dateError = isLend
-                  ? validateLoanDates(taken.text, null, null)
-                  : validateLoanDates(
-                      taken.text,
-                      promised.text.isEmpty ? null : promised.text,
-                      actual.text.isEmpty ? null : actual.text,
-                    );
-              if (dateError != null) {
-                setState(() => error = dateError);
-                return;
-              }
-              Navigator.pop(
-                context,
-                Loan(
-                  id: existing?.id ?? uid(),
-                  personId: personId,
-                  kind: existing?.kind ?? kind,
-                  ordinal: existing?.ordinal ?? ordinal ?? '১ম বার',
-                  amountTaka: int.parse(amount.text.trim()),
-                  date: taken.text.trim(),
-                  promisedDate: isLend || promised.text.isEmpty
-                      ? null
-                      : promised.text.trim(),
-                  actualRepaymentDate: isLend || actual.text.isEmpty
-                      ? null
-                      : actual.text.trim(),
-                  note: note.text.trim(),
-                  created: existing?.created ??
-                      DateTime.now().millisecondsSinceEpoch,
-                ),
-              );
-            },
-            child: const Text('সংরক্ষণ'),
-          ),
-        ],
+        child: _sheetScaffold(
+          title: existing == null ? 'নতুন ঋণ' : 'ঋণ সম্পাদনা',
+          fields: [
+            TextField(
+              controller: amount,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'ঋণের পরিমাণ (৳)'),
+            ),
+            const SizedBox(height: 4),
+            _dateField(
+              context: context,
+              controller: taken,
+              label: isLend ? 'ঋণ প্রদানের তারিখ' : 'ঋণ গ্রহনের তারিখ',
+              refresh: () => setState(() {}),
+            ),
+            if (!isLend)
+              _dateField(
+                context: context,
+                controller: promised,
+                label: 'ঋণ পরিশোধের তারিখ (ওয়াদা)',
+                refresh: () => setState(() {}),
+              ),
+            if (!isLend)
+              _dateField(
+                context: context,
+                controller: actual,
+                label: 'ঋণ পরিশোধের তারিখ (প্রকৃত)',
+                refresh: () => setState(() {}),
+              ),
+            if (!isLend)
+              TextField(
+                controller: note,
+                decoration: const InputDecoration(labelText: 'মন্তব্য'),
+              ),
+          ],
+          error: error,
+          onCancel: () => Navigator.pop(context),
+          onSave: () {
+            final amountError = validateAmount(amount.text);
+            if (amountError != null) {
+              setState(() => error = amountError);
+              return;
+            }
+            final dateError = isLend
+                ? validateLoanDates(taken.text, null, null)
+                : validateLoanDates(
+                    taken.text,
+                    promised.text.isEmpty ? null : promised.text,
+                    actual.text.isEmpty ? null : actual.text,
+                  );
+            if (dateError != null) {
+              setState(() => error = dateError);
+              return;
+            }
+            Navigator.pop(
+              context,
+              Loan(
+                id: existing?.id ?? uid(),
+                personId: personId,
+                kind: existing?.kind ?? kind,
+                ordinal: existing?.ordinal ?? ordinal ?? '১ম বার',
+                amountTaka: int.parse(amount.text.trim()),
+                date: taken.text.trim(),
+                promisedDate: isLend || promised.text.isEmpty
+                    ? null
+                    : promised.text.trim(),
+                actualRepaymentDate: isLend || actual.text.isEmpty
+                    ? null
+                    : actual.text.trim(),
+                note: note.text.trim(),
+                created: existing?.created ??
+                    DateTime.now().millisecondsSinceEpoch,
+              ),
+            );
+          },
+        ),
       ),
     ),
   );

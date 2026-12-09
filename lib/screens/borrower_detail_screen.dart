@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../cards.dart';
 import '../models.dart';
 import '../theme.dart';
+import '../widgets/qard_components.dart';
 import 'loan_form.dart';
 
 /// Borrower detail: full profile, loan history, card status, and the
@@ -35,78 +36,114 @@ class BorrowerDetailScreen extends StatelessWidget {
     final cards = CardCalculator.cardsFor(person.id, loans, DateTime.now());
     final mismatch = totalMismatch(person, loans);
     final loanSum = myLoans.fold<int>(0, (s, l) => s + l.amountTaka);
-    final badge = [
-      if (cards.red > 0) 'লাল কার্ড: ${cards.red} — ঋণ দেওয়া বন্ধ',
-      if (cards.yellow > 0) 'হলুদ কার্ড: ${cards.yellow} — বড় ঋণ বন্ধ',
-    ].join('  •  ');
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: QardColors.teal,
-        foregroundColor: Colors.white,
-        title: Text(person.name),
-      ),
+      appBar: AppBar(title: Text(person.name)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Row(
+            children: [
+              PersonAvatar(person.name, size: 56),
+              const SizedBox(width: QardSpacing.item),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      person.name,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    Text(
+                      '${person.ordinalLabel}  •  অবস্থা: ${person.status}',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurface
+                                .withAlpha(153),
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+              CardBadges(cards: cards),
+            ],
+          ),
+          const SizedBox(height: QardSpacing.item),
+          if (cards.red > 0 || cards.yellow > 0)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: (cards.red > 0
+                        ? QardColors.cardRed
+                        : QardColors.cardYellow)
+                    .withAlpha(26),
+                borderRadius: BorderRadius.circular(QardRadii.card),
+                border: Border.all(
+                  color: (cards.red > 0
+                          ? QardColors.cardRed
+                          : QardColors.cardYellow)
+                      .withAlpha(102),
+                ),
+              ),
+              child: Text(
+                cards.red > 0
+                    ? 'লাল কার্ড: ${cards.red} — ঋণ দেওয়া বন্ধ'
+                    : 'হলুদ কার্ড: ${cards.yellow} — বড় ঋণ বন্ধ',
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+          if (cards.red > 0 || cards.yellow > 0)
+            const SizedBox(height: QardSpacing.item),
           Card(
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _row('ঋণ গ্রহণকারী', person.ordinalLabel),
-                  _row('নাম', person.name),
-                  _row('অবস্থা', person.status),
-                  _row('মোবাইল নম্বর', person.phone),
-                  _row('পিতা/স্বামীর নাম', person.fatherOrHusbandName),
-                  _row('খরচের খাত', person.expenseCategory),
-                  _row('সাক্ষীর নাম', person.witnessName),
-                  _row('সাক্ষীর মোবাইল নম্বর', person.witnessPhone),
-                  _row('বর্তমান ঠিকানা', person.presentAddress),
-                  _row('স্থায়ী ঠিকানা', person.permanentAddress),
-                  _row(
-                    'মোট ঋণের আদান প্রদান',
-                    person.totalTaka == null
+                  ProfileRow(label: 'ঋণ গ্রহণকারী', value: person.ordinalLabel),
+                  ProfileRow(label: 'নাম', value: person.name),
+                  ProfileRow(label: 'অবস্থা', value: person.status),
+                  ProfileRow(label: 'মোবাইল নম্বর', value: person.phone),
+                  ProfileRow(
+                      label: 'পিতা/স্বামীর নাম',
+                      value: person.fatherOrHusbandName),
+                  ProfileRow(label: 'খরচের খাত', value: person.expenseCategory),
+                  ProfileRow(label: 'সাক্ষীর নাম', value: person.witnessName),
+                  ProfileRow(
+                      label: 'সাক্ষীর মোবাইল নম্বর', value: person.witnessPhone),
+                  ProfileRow(label: 'বর্তমান ঠিকানা', value: person.presentAddress),
+                  ProfileRow(label: 'স্থায়ী ঠিকানা', value: person.permanentAddress),
+                  ProfileRow(
+                    label: 'মোট ঋণের আদান প্রদান',
+                    value: person.totalTaka == null
                         ? '—'
                         : formatTaka(person.totalTaka!),
                   ),
-                  if (badge.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(badge,
-                          style: const TextStyle(fontWeight: FontWeight.bold)),
-                    ),
                 ],
               ),
             ),
           ),
-          if (mismatch != null)
-            Card(
-              color: const Color(0xFFFEF3C7),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  'মোট মিলছে না: সংরক্ষিত '
+          if (mismatch != null) ...[
+            const SizedBox(height: QardSpacing.item),
+            MismatchBanner(
+              text: 'মোট মিলছে না: সংরক্ষিত '
                   '${formatTaka(person.totalTaka!)}, '
                   'ঋণের যোগফল ${formatTaka(loanSum)}',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ),
             ),
-          const SizedBox(height: 16),
+          ],
+          const SizedBox(height: QardSpacing.section),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'ঋণ ইতিহাস',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                style: Theme.of(context).textTheme.titleLarge,
               ),
-              ElevatedButton.icon(
+              FilledButton.icon(
                 onPressed: () async {
                   final saved = await showLoanDialog(
                     context,
@@ -121,57 +158,61 @@ class BorrowerDetailScreen extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: QardSpacing.item),
           if (myLoans.isEmpty)
-            const Card(
-              child: ListTile(title: Text('কোনো ঋণ নেই')),
+            const QardEmptyState(
+              icon: Icons.receipt_long_outlined,
+              message: 'কোনো ঋণ নেই',
+              submessage: 'প্রথম ঋণটি যোগ করুন',
+            )
+          else
+            QardLedger(
+              children: [
+                for (final loan in myLoans) _loanTile(context, loan),
+              ],
             ),
-          for (final loan in myLoans) _loanCard(context, loan),
+          const SizedBox(height: 32),
         ],
       ),
     );
   }
 
-  Widget _row(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Text('$label: ${value.isEmpty ? '—' : value}'),
-    );
-  }
-
-  Widget _loanCard(BuildContext context, Loan loan) {
-    return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: ListTile(
-        leading: loan.isRepaid
-            ? const CircleAvatar(
-                backgroundColor: QardColors.tickGreen,
-                child: Icon(Icons.check, color: Colors.white),
-              )
-            : const CircleAvatar(
-                backgroundColor: QardColors.mint,
-                child: Icon(Icons.schedule, color: QardColors.teal),
-              ),
-        title: Text(loan.ordinal),
-        subtitle: Text(
-          '${formatTaka(loan.amountTaka)}\n'
-          'ঋণ গ্রহণের তারিখ: ${loan.date}\n'
-          'ঋণ পরিশোধের ওয়াদা বন্ধ তারিখ: ${loan.promisedDate ?? '—'}\n'
-          'ঋণ পরিশোধের তারিখ: ${loan.actualRepaymentDate ?? '—'}'
-          '${loan.note.isEmpty ? '' : '\nমন্তব্য: ${loan.note}'}',
+  Widget _loanTile(BuildContext context, Loan loan) {
+    final scheme = Theme.of(context).colorScheme;
+    final lines = <String>[
+      formatTaka(loan.amountTaka),
+      'ঋণ গ্রহণের তারিখ: ${loan.date}',
+      'ঋণ পরিশোধের ওয়াদা বন্ধ তারিখ: ${loan.promisedDate ?? '—'}',
+      'ঋণ পরিশোধের তারিখ: ${loan.actualRepaymentDate ?? '—'}',
+      if (loan.note.isNotEmpty) 'মন্তব্য: ${loan.note}',
+    ];
+    return ListTile(
+      leading: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: (loan.isRepaid ? QardColors.tickGreen : scheme.primary)
+              .withAlpha(38),
+          borderRadius: BorderRadius.circular(11),
         ),
-        isThreeLine: true,
-        trailing: canDelete
-            ? IconButton(
-                icon: const Icon(Icons.delete),
-                onPressed: () => onDeleteLoan(loan),
-              )
-            : null,
-        onTap: () async {
-          final saved = await showLoanDialog(context, person.id, loan);
-          if (saved != null) onSaveLoan(saved);
-        },
+        child: Icon(
+          loan.isRepaid ? Icons.check : Icons.schedule,
+          color: loan.isRepaid ? QardColors.tickGreen : scheme.primary,
+        ),
       ),
+      title: Text(loan.ordinal),
+      subtitle: Text(lines.join('\n')),
+      isThreeLine: true,
+      trailing: canDelete
+          ? IconButton(
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => onDeleteLoan(loan),
+            )
+          : null,
+      onTap: () async {
+        final saved = await showLoanDialog(context, person.id, loan);
+        if (saved != null) onSaveLoan(saved);
+      },
     );
   }
 }

@@ -1,6 +1,9 @@
 // ignore_for_file: deprecated_member_use // material.dart is deprecated in the CI Flutter version; the suggested replacement package is not a dependency, and the import still works.
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
+import '../widgets/qard_components.dart';
+
 // TODO(user): full Bengali body text for the principles was not captured
 // from Notion. Paste the full text here; the app shows the headings +
 // short summaries below until then.
@@ -57,42 +60,47 @@ class PrinciplesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
-        const Text(
-          'আমাদের মূলনীতি',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        const QardSectionHeader('আমাদের সদস্যবৃন্দ'),
+        QardLedger(
+          children: [
+            for (final member in _members)
+              ListTile(
+                leading: PersonAvatar(member),
+                title: Text(member),
+              ),
+          ],
         ),
-        const SizedBox(height: 8),
-        const Text('আমাদের সদস্যবৃন্দ'),
-        const SizedBox(height: 4),
-        for (final member in _members)
-          Padding(
-            padding: const EdgeInsets.only(left: 8),
-            child: Text(member),
-          ),
-        const SizedBox(height: 16),
+        const SizedBox(height: QardSpacing.section),
+        const QardSectionHeader('নীতিমালা'),
         for (final (heading, summary) in _sections)
-          Card(
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(heading,
-                      style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  Text(summary),
-                ],
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(heading,
+                        style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 4),
+                    Text(summary),
+                  ],
+                ),
               ),
             ),
           ),
-        const SizedBox(height: 16),
-        const Text(
+        const SizedBox(height: QardSpacing.item),
+        Text(
           'নিয়ম সবার জন্য প্রযোজ্য; লঙ্ঘন হলে সদস্যদের সম্মিলিত সিদ্ধান্তে ব্যবস্থা নেওয়া হবে।',
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context)
+                    .colorScheme
+                    .onSurface
+                    .withAlpha(153),
+              ),
         ),
       ],
     );
