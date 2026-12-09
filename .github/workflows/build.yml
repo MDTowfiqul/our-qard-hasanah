@@ -67,7 +67,7 @@ jobs:
           flutter pub get
           flutter analyze
           flutter test
-          flutter build web --release
+          flutter build web --release --base-href /our-qard-hasanah/
           flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
@@ -78,6 +78,26 @@ jobs:
           name: qard-hasanah-apk
           path: app/build/app/outputs/flutter-apk/app-release.apk
 
+  deploy-pages:
+    needs: web-and-android
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: qard-hasanah-web
+          path: _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
   windows:
     runs-on: windows-latest
     defaults:
