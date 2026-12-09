@@ -35,13 +35,14 @@ jobs:
           p = 'app/android/app/build.gradle.kts'
           s = open(p).read()
           loader = """
-          val keystoreProperties = java.util.Properties()
+          val keystoreProperties = Properties()
           val keystorePropertiesFile = rootProject.file("android/key.properties")
           if (keystorePropertiesFile.exists()) {
-              keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
+              keystoreProperties.load(FileInputStream(keystorePropertiesFile))
           }
           """
           if 'keystoreProperties' not in s:
+              s = 'import java.util.Properties\nimport java.io.FileInputStream\n' + s
               s = s.replace('android {', loader + '\nandroid {', 1)
           signing = """
               signingConfigs {
