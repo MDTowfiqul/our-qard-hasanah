@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:qard_hasanah/models.dart';
 import 'package:qard_hasanah/store.dart';
 import 'package:qard_hasanah/sync/activity.dart';
+import 'package:qard_hasanah/sync/workspace.dart';
 
 void main() {
   test('activity describes who did what, in Taka', () {
@@ -57,5 +58,33 @@ void main() {
     final s2 = await QardStore.load();
     expect(s2.activity.length, 200);
     expect(s2.activity.first.id, 'e5');
+  });
+
+  test('access key is 6 unambiguous characters', () {
+    final key = generateAccessKey();
+    expect(key.length, 6);
+    expect(key.contains(RegExp(r'[0O1I]')), isFalse);
+    expect(key, matches(RegExp(r'^[A-HJ-NP-Z2-9]{6}$')));
+  });
+
+  test('joining with a wrong key returns null', () async {
+    expect(await joinWorkspace('WRONG!'), isNull);
+  });
+
+  test('joining with a well-formed key returns null until Task 19', () async {
+    // No Firestore lookup yet — the stub cannot find any workspace.
+    expect(await joinWorkspace('ABCDEF'), isNull);
+  });
+
+  test('workspace round-trips through JSON', () {
+    final w = Workspace(
+        id: 'w1',
+        name: 'কর্যে হাসানা',
+        accessKey: 'ABCDEF',
+        memberNames: ['Towfiqul', 'Tamim']);
+    final back = Workspace.fromJson(w.toJson());
+    expect(back.id, 'w1');
+    expect(back.accessKey, 'ABCDEF');
+    expect(back.memberNames, ['Towfiqul', 'Tamim']);
   });
 }

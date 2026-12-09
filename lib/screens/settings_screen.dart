@@ -1,8 +1,12 @@
 // ignore_for_file: deprecated_member_use // material.dart is deprecated in the CI Flutter version; the suggested replacement package is not a dependency, and the import still works.
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../store.dart';
+import '../sync/workspace.dart';
 import '../theme.dart';
 
 /// Settings: theme picker (Light / Dark / System, persisted under
@@ -70,6 +74,12 @@ class SettingsScreen extends StatelessWidget {
           trailing: const Icon(Icons.download),
           onTap: () => _showImportDialog(context),
         ),
+        const SizedBox(height: 16),
+        const Text(
+          'ওয়ার্কস্পেস',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        const _WorkspaceSection(),
         if (onOpenPrinciples != null)
           ListTile(
             title: const Text('আমাদের মূলনীতি'),
@@ -158,6 +168,182 @@ class SettingsScreen extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Workspace join / create (Task 18). Local stub only: a created
+/// workspace is saved on this device, and joining always reports that
+/// no workspace was found — real sync lands in Task 19. The UI never
+/// claims sync works.
+class _WorkspaceSection extends StatefulWidget {
+  const _WorkspaceSection();
+
+  @override
+  State<_WorkspaceSection> createState() => _WorkspaceSectionState();
+}
+
+class _WorkspaceSectionState extends State<_WorkspaceSection> {
+  static const _prefsKey = 'qard-hasanah-workspace';
+
+  Workspace? _workspace;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_prefsKey);
+    if (raw == null || !mounted) return;
+    try {
+      setState(
+          () => _workspace = Workspace.fromJson(jsonDecode(raw) as Map<String, dynamic>));
+    } catch (_) {
+      // Corrupt saved workspace: treat as no workspace.
+    }
+  }
+
+  Future<void> _save(Workspace ws) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefsKey, jsonEncode(ws.toJson()));
+    if (mounted) setState(() => _workspace = ws);
+  }
+
+  Future<void> _leave() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_prefsKey);
+    if (mounted) setState(() => _workspace = null);
+  }
+
+  Future<void> _join() async {
+    final controller = TextEditingController();
+    final key = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('ওয়ার্কস্পেসে যোগ দিন'),
+        content: TextField(
+          controller: controller,
+          textCapitalization: TextCapitalization.characters,
+          decoration: const InputDecoration(
+            hintText: '৬ অক্ষরের চাবি',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('বাতিল'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(
+                dialogContext, controller.text.trim().toUpperCase()),
+            child: const Text('যোগ দিন'),
+          ),
+        ],
+      ),
+    );
+    if (key == null || key.isEmpty) return;
+    final found = await joinWorkspace(key);
+    if (!mounted) return;
+    if (found != null) {
+      await _save(found);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('ওয়ার্কস্পেসে যোগ দেওয়া হয়েছে')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+              'এই চাবিটি দিয়ে কোনো ওয়ার্কস্পেস পাওয়া যায়নি — সিঙ্ক এখনো আসেনি (Phase 2)'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _create() async {
+    final key = generateAccessKey();
+    final ws = Workspace(
+      id: 'w-$key',
+      name: 'কর্যে হাসানা',
+      accessKey: key,
+      memberNames: const ['Towfiqul'],
+    );
+    await _save(ws);
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('ওয়ার্কস্পেস তৈরি হয়েছে'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('অন্য পরিচালনা সদস্যদের এই চাবিটি দিন:'),
+            const SizedBox(height: 8),
+            SelectableText(
+              key,
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            const Text('সিঙ্ক আসছে — Phase 2। এখনো শুধু এই ডিভাইসেই তথ্য থাকে।'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: key));
+              Navigator.pop(dialogContext);
+            },
+            child: const Text('চাবি কপি করুন'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('ঠিক আছে'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ws = _workspace;
+    if (ws == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('সিঙ্ক আসছে — Phase 2। এখনো শুধু এই ডিভাইসেই তথ্য থাকে।'),
+          ListTile(
+            title: const Text('ওয়ার্কস্পেসে যোগ দিন'),
+            trailing: const Icon(Icons.group_add),
+            onTap: _join,
+          ),
+          ListTile(
+            title: const Text('নতুন ওয়ার্কস্পেস তৈরি করুন'),
+            trailing: const Icon(Icons.add),
+            onTap: _create,
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ListTile(
+          title: Text(ws.name),
+          subtitle: Text('চাবি: ${ws.accessKey}\nসদস্য: ${ws.memberNames.join(', ')}'),
+        ),
+        const Text('সিঙ্ক আসছে — Phase 2। এখনো শুধু এই ডিভাইসেই তথ্য থাকে।'),
+        ListTile(
+          title: const Text('ওয়ার্কস্পেস ছেড়ে দিন'),
+          trailing: const Icon(Icons.logout),
+          onTap: _leave,
+        ),
+      ],
     );
   }
 }
