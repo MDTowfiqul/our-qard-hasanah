@@ -96,6 +96,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+      - name: Wait for Pages artifact to propagate
+        run: sleep 90
       - id: deployment
         uses: actions/deploy-pages@v4
   windows:
