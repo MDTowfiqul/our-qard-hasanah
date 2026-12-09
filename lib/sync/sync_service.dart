@@ -1,9 +1,20 @@
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models.dart';
+import '../store.dart';
 import 'activity.dart';
 import 'workspace.dart';
+
+/// Last write wins on the same document ID: the loan with the larger
+/// `created` timestamp wins; on a tie the remote (later-arriving)
+/// write wins. The losing edit is NOT silently dropped — callers
+/// append it to the activity feed as an edit event (Task 20).
+Loan resolveConflict(Loan local, Loan remote) =>
+    remote.created >= local.created ? remote : local;
 
 /// Firestore sync layer (Task 19). The Phase 1 local store stays the
 /// offline cache; this service mirrors persons, loans and activity
@@ -48,6 +59,111 @@ class SyncService {
 
   /// True once Firebase initialised successfully.
   static bool get available => _available;
+
+  /// The workspace queued writes belong to, set when the user joins
+  /// or creates a workspace (Settings) and restored on app start.
+  /// Null means local-only: queue calls still save locally, but
+  /// nothing is recorded for sync.
+  static String? _currentWorkspaceId;
+  static String? get currentWorkspaceId => _currentWorkspaceId;
+  static void setWorkspace(String? workspaceId) {
+    _currentWorkspaceId = workspaceId;
+  }
+
+  /// Pending writes (by loan/person ID) in SharedPreferences under
+  /// `qard-hasanah-queue-v1`. Entries are maps
+  /// `{type: 'loan'|'person', id: ..., workspaceId: ...}`.
+  static const String queueKey = 'qard-hasanah-queue-v1';
+
+  static List<Map<String, dynamic>> _readQueue(SharedPreferences prefs) {
+    final raw = prefs.getString(queueKey);
+    if (raw == null) return [];
+    try {
+      final data = jsonDecode(raw);
+      if (data is! List) return [];
+      return data
+          .whereType<Map<String, dynamic>>()
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Queue a loan for sync: upsert it locally first (same idempotency
+  /// as [QardStore.upsertLoan] — queuing twice writes it once), then
+  /// record its ID for [flushQueue]. Pushes immediately when online;
+  /// the entry stays queued if the push fails.
+  static Future<void> queueLoan(Loan loan) async {
+    final store = await QardStore.load();
+    store.upsertLoan(loan);
+    await store.save();
+    final ws = _currentWorkspaceId;
+    if (ws == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final queued = _readQueue(prefs);
+    final exists = queued.any((e) =>
+        e['type'] == 'loan' && e['id'] == loan.id && e['workspaceId'] == ws);
+    if (!exists) {
+      queued.add({'type': 'loan', 'id': loan.id, 'workspaceId': ws});
+      await prefs.setString(queueKey, jsonEncode(queued));
+    }
+    if (_available) await flushQueue();
+  }
+
+  /// Queue a person for sync. Same contract as [queueLoan].
+  static Future<void> queuePerson(Person person) async {
+    final store = await QardStore.load();
+    store.upsertPerson(person);
+    await store.save();
+    final ws = _currentWorkspaceId;
+    if (ws == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final queued = _readQueue(prefs);
+    final exists = queued.any((e) =>
+        e['type'] == 'person' &&
+        e['id'] == person.id &&
+        e['workspaceId'] == ws);
+    if (!exists) {
+      queued.add({'type': 'person', 'id': person.id, 'workspaceId': ws});
+      await prefs.setString(queueKey, jsonEncode(queued));
+    }
+    if (_available) await flushQueue();
+  }
+
+  /// Push every queued write to Firestore, in queue order, then clear
+  /// the queue. While offline the queue is left untouched so a later
+  /// flush retries it. Entries that fail to push stay queued.
+  static Future<void> flushQueue() async {
+    final prefs = await SharedPreferences.getInstance();
+    final queued = _readQueue(prefs);
+    if (queued.isEmpty) return;
+    if (!_available) return;
+    final store = await QardStore.load();
+    final remaining = <Map<String, dynamic>>[];
+    for (final entry in queued) {
+      final type = entry['type'] as String? ?? '';
+      final id = entry['id'] as String? ?? '';
+      final ws = entry['workspaceId'] as String? ?? '';
+      var ok = true;
+      try {
+        if (type == 'loan') {
+          final found = store.loans.where((l) => l.id == id).toList();
+          if (found.isNotEmpty) await pushLoan(ws, found.first);
+        } else if (type == 'person') {
+          final found = store.persons.where((p) => p.id == id).toList();
+          if (found.isNotEmpty) await pushPerson(ws, found.first);
+        }
+      } catch (_) {
+        ok = false;
+      }
+      if (!ok) remaining.add(entry);
+    }
+    if (remaining.isEmpty) {
+      await prefs.remove(queueKey);
+    } else {
+      await prefs.setString(queueKey, jsonEncode(remaining));
+    }
+  }
 
   /// Initialise Firebase. Never throws: on failure the service stays
   /// unavailable and the app works offline.

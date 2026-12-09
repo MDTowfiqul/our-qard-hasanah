@@ -1,4 +1,6 @@
 // ignore_for_file: deprecated_member_use // material.dart is deprecated in the CI Flutter version; the suggested replacement package is not a dependency, and the import still works.
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -63,6 +65,16 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
     final prefs = await SharedPreferences.getInstance();
     final theme = prefs.getString('qard-hasanah-theme');
     final onboarded = prefs.getBool('qard-hasanah-onboarded') ?? false;
+    // Restore the joined workspace so queued writes go to it.
+    final wsRaw = prefs.getString('qard-hasanah-workspace');
+    if (wsRaw != null) {
+      try {
+        SyncService.setWorkspace(
+            (jsonDecode(wsRaw) as Map<String, dynamic>)['id'] as String?);
+      } catch (_) {
+        // Corrupt saved workspace: stay local-only.
+      }
+    }
     if (mounted) {
       setState(() {
         _store = store;
@@ -109,7 +121,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
         builder: (_) => BorrowerDetailScreen(
           person: person,
           loans: store.loans,
-          onSaveLoan: (loan) {
+          onSaveLoan: (loan) async {
             final isNew = !store.loans.any((l) => l.id == loan.id);
             store.upsertLoan(loan);
             store.appendActivity(ActivityEvent(
@@ -123,7 +135,8 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
               at: DateTime.now(),
               personLabel: person.ordinalLabel,
             ));
-            _refresh();
+            await _refresh();
+            await SyncService.queueLoan(loan);
           },
           onDeleteLoan: (loan) {
             store.deleteLoan(loan.id);
@@ -142,7 +155,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
         builder: (_) => LenderDetailScreen(
           person: person,
           loans: store.loans,
-          onSaveLoan: (loan) {
+          onSaveLoan: (loan) async {
             final isNew = !store.loans.any((l) => l.id == loan.id);
             store.upsertLoan(loan);
             store.appendActivity(ActivityEvent(
@@ -156,7 +169,8 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
               at: DateTime.now(),
               personLabel: person.ordinalLabel,
             ));
-            _refresh();
+            await _refresh();
+            await SyncService.queueLoan(loan);
           },
         ),
       ),
@@ -214,6 +228,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
           personLabel: person.name,
         ));
         await _refresh();
+        await SyncService.queuePerson(person);
       }
     } else if (choice == 'loan') {
       final borrowers =
@@ -255,6 +270,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
             personLabel: person.ordinalLabel,
           ));
           await _refresh();
+          await SyncService.queueLoan(loan);
         }
       }
     }

@@ -119,4 +119,53 @@ void main() {
     await SyncService.pushLoan('w1', seedLoans().first);
     expect(await SyncService.findWorkspaceByKey('ABCDEF'), isNull);
   });
+
+  test('flushing the same queued loan twice writes it once', () async {
+    SharedPreferences.setMockInitialValues({});
+    final s = await QardStore.load();
+    expect(s.loans.where((x) => x.id == 'q1').length, 0);
+    final l = Loan(
+        id: 'q1',
+        personId: 'b01',
+        kind: 'borrow',
+        ordinal: '১ম বার',
+        amountTaka: 2500,
+        date: '2022-08-26',
+        promisedDate: null,
+        actualRepaymentDate: null,
+        note: '',
+        created: 0);
+    await SyncService.queueLoan(l);
+    await SyncService.queueLoan(l);
+    await SyncService.flushQueue();
+    expect((await QardStore.load()).loans.where((x) => x.id == 'q1').length,
+        1);
+  });
+
+  test('last write wins on the same loan id', () {
+    final older = Loan(
+        id: 'q1',
+        personId: 'b01',
+        kind: 'borrow',
+        ordinal: '১ম বার',
+        amountTaka: 2500,
+        date: '2022-08-26',
+        promisedDate: null,
+        actualRepaymentDate: null,
+        note: 'first',
+        created: 1000);
+    final newer = Loan(
+        id: 'q1',
+        personId: 'b01',
+        kind: 'borrow',
+        ordinal: '১ম বার',
+        amountTaka: 3000,
+        date: '2022-08-26',
+        promisedDate: null,
+        actualRepaymentDate: null,
+        note: 'second',
+        created: 2000);
+    expect(resolveConflict(older, newer).amountTaka, 3000);
+    expect(resolveConflict(newer, older).amountTaka, 3000);
+  });
 }

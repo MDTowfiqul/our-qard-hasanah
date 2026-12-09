@@ -211,12 +211,14 @@ class _WorkspaceSectionState extends State<_WorkspaceSection> {
   Future<void> _save(Workspace ws) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_prefsKey, jsonEncode(ws.toJson()));
+    SyncService.setWorkspace(ws.id);
     if (mounted) setState(() => _workspace = ws);
   }
 
   Future<void> _leave() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_prefsKey);
+    SyncService.setWorkspace(null);
     if (mounted) setState(() => _workspace = null);
   }
 
