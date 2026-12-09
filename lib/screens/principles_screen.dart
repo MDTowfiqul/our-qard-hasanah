@@ -1,0 +1,99 @@
+import 'package:flutter/material.dart';
+
+// TODO(user): full Bengali body text for the principles was not captured
+// from Notion. Paste the full text here; the app shows the headings +
+// short summaries below until then.
+const String principlesBodyText = '';
+
+/// আমাদের মূলনীতি: the 8 sections from Notion, each with its heading
+/// and a short summary. Full body text to be supplied by the user —
+/// see [principlesBodyText] above. No body text is invented here.
+class PrinciplesScreen extends StatelessWidget {
+  const PrinciplesScreen({super.key});
+
+  static const _sections = [
+    (
+      '১. আমাদের উদ্দেশ্য',
+      'প্রয়োজনে সদস্যদের সাহায্য করা — সুদ ছাড়া, একমাত্র আল্লাহর সন্তুষ্টির জন্য।',
+    ),
+    (
+      '২. মূলনীতিসমূহ: ঋণ প্রদান ও গ্রহণের নিয়মাবলী',
+      'ঋণ দেওয়া ও নেওয়ার সাধারণ নিয়মাবলী।',
+    ),
+    (
+      '৩. ঋণদান নীতি',
+      'ঋণ দেওয়ার আগে ঋণগ্রহীতার প্রয়োজন ও উদ্দেশ্য যাচাই করুন; একটি ঋণ চলমান থাকতে অন্য সদস্যের কাছ থেকে নতুন ঋণ নেওয়া যাবে না; কোনো সুদ বা অতিরিক্ত টাকা নয়।',
+    ),
+    (
+      '৪. পরিচালনা নীতি',
+      'সংগঠন পরিচালনার নিয়মাবলী।',
+    ),
+    (
+      '৫. ঋণ প্রদানকারী/দাতা নীতি',
+      'ঋণদাতার দায়িত্ব ও নিয়মাবলী।',
+    ),
+    (
+      '৬. ঋণ গ্রহণকারী নীতি',
+      'ঋণ নেওয়ার আগে সদস্যদের সাথে আলোচনা করুন; ওয়াদা করা সময়ের মধ্যে পরিশোধ করুন; সময়মতো পরিশোধ করতে না পারলে সদস্যদের জানান।',
+    ),
+    (
+      '৭. সাক্ষী নীতি',
+      'সাক্ষীকে উপস্থিত / অবগত থাকতে হবে।',
+    ),
+    (
+      '৮. হিসাব রক্ষণ ও সংরক্ষণ নীতি',
+      'হিসাব রাখা ও সংরক্ষণের নিয়মাবলী।',
+    ),
+  ];
+
+  static const _members = [
+    'মোঃ তৌফিকুল ইসলাম',
+    'তামিম',
+    'মোঃ জাহিদুল ইসলাম',
+    'আশরাফুল ইসলাম নাদিম',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text(
+          'আমাদের মূলনীতি',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        const Text('আমাদের সদস্যবৃন্দ'),
+        const SizedBox(height: 4),
+        for (final member in _members)
+          Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: Text(member),
+          ),
+        const SizedBox(height: 16),
+        for (final (heading, summary) in _sections)
+          Card(
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(heading,
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  Text(summary),
+                ],
+              ),
+            ),
+          ),
+        const SizedBox(height: 16),
+        const Text(
+          'নিয়ম সবার জন্য প্রযোজ্য; লঙ্ঘন হলে সদস্যদের সম্মিলিত সিদ্ধান্তে ব্যবস্থা নেওয়া হবে।',
+        ),
+      ],
+    );
+  }
+}
