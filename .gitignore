@@ -46,3 +46,13 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Release signing material — never commit. The keystore lives at
+# ~/workspace/qard-signing/ and its base64 (4 chunks KEYSTORE_B64_1..4)
+# + passwords are GitHub Actions secrets (KEYSTORE_PASSWORD,
+# KEY_ALIAS). If this key is lost, no future APK can update the app.
+.signing/
+*.jks
+*.keystore
+*.p12
+key.properties
