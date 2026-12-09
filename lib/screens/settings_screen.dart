@@ -9,10 +9,11 @@ import '../store.dart';
 import '../sync/sync_service.dart';
 import '../sync/workspace.dart';
 import '../theme.dart';
+import '../widgets/qard_components.dart';
 
 /// Settings: theme picker (Light / Dark / System, persisted under
 /// `qard-hasanah-theme`), JSON backup (export / import), about.
-/// No account settings in Phase 1.
+/// No account settings — the only sign-in is the workspace access key.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
     super.key,
@@ -29,74 +30,81 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
-        const Text(
-          'সেটিংস',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        const Text('থিম'),
-        RadioGroup<ThemeMode>(
-          groupValue: themeMode,
-          onChanged: (v) {
-            if (v != null) onThemeChanged(v);
+        const QardSectionHeader('থিম'),
+        SegmentedButton<ThemeMode>(
+          segments: const [
+            ButtonSegment(
+              value: ThemeMode.light,
+              icon: Icon(Icons.light_mode_outlined),
+              label: Text('Light'),
+            ),
+            ButtonSegment(
+              value: ThemeMode.dark,
+              icon: Icon(Icons.dark_mode_outlined),
+              label: Text('Dark'),
+            ),
+            ButtonSegment(
+              value: ThemeMode.system,
+              icon: Icon(Icons.settings_outlined),
+              label: Text('System'),
+            ),
+          ],
+          selected: {themeMode},
+          onSelectionChanged: (selected) {
+            if (selected.isNotEmpty) onThemeChanged(selected.first);
           },
-          child: Column(
-            children: const [
-              RadioListTile<ThemeMode>(
-                title: Text('Light'),
-                value: ThemeMode.light,
-              ),
-              RadioListTile<ThemeMode>(
-                title: Text('Dark'),
-                value: ThemeMode.dark,
-              ),
-              RadioListTile<ThemeMode>(
-                title: Text('System'),
-                value: ThemeMode.system,
+        ),
+        const SizedBox(height: QardSpacing.section),
+        const QardSectionHeader('ব্যাকআপ'),
+        QardLedger(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.upload_outlined),
+              title: const Text('ব্যাকআপ রপ্তানি (JSON)'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _showExportDialog(context),
+            ),
+            ListTile(
+              leading: const Icon(Icons.download_outlined),
+              title: const Text('ব্যাকআপ আমদানি (JSON)'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _showImportDialog(context),
+            ),
+          ],
+        ),
+        const SizedBox(height: QardSpacing.section),
+        const QardSectionHeader('ওয়ার্কস্পেস'),
+        _WorkspaceSection(store: store),
+        if (onOpenPrinciples != null) ...[
+          const SizedBox(height: QardSpacing.section),
+          QardLedger(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.menu_book_outlined),
+                title: const Text('আমাদের মূলনীতি'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: onOpenPrinciples,
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 16),
-        const Text(
-          'ব্যাকআপ',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-        ListTile(
-          title: const Text('ব্যাকআপ রপ্তানি (JSON)'),
-          trailing: const Icon(Icons.upload),
-          onTap: () => _showExportDialog(context),
-        ),
-        ListTile(
-          title: const Text('ব্যাকআপ আমদানি (JSON)'),
-          trailing: const Icon(Icons.download),
-          onTap: () => _showImportDialog(context),
-        ),
-        const SizedBox(height: 16),
-        const Text(
-          'ওয়ার্কস্পেস',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-        _WorkspaceSection(store: store),
-        if (onOpenPrinciples != null)
-          ListTile(
-            title: const Text('আমাদের মূলনীতি'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: onOpenPrinciples,
+        ],
+        const SizedBox(height: QardSpacing.section),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: scheme.primaryContainer.withAlpha(102),
+            borderRadius: BorderRadius.circular(QardRadii.card),
+            border: Border.all(color: scheme.primary.withAlpha(77)),
           ),
-        const SizedBox(height: 16),
-        const Card(
-          color: QardColors.mint,
-          child: Padding(
-            padding: EdgeInsets.all(16),
-            child: Text(
-              'কর্যে হাসানা একটি সুদমুক্ত ঋণ ব্যবস্থা। '
-              'ঋণগ্রহীতাকে শুধু ঋণকৃত অংশই পরিশোধ করতে হয়। '
-              'আপনার তথ্য এই ডিভাইসেই থাকে (Phase 1)।',
-            ),
+          child: Text(
+            'কর্যে হাসানা একটি সুদমুক্ত ঋণ ব্যবস্থা। '
+            'ঋণগ্রহীতাকে শুধু ঋণকৃত অংশই পরিশোধ করতে হয়। '
+            'ওয়ার্কস্পেসে যোগ দিলে তথ্য পরিচালনা সদস্যদের ডিভাইসে '
+            'লাইভ সিঙ্ক হয়; যোগ না দিলে তথ্য শুধু এই ডিভাইসেই থাকে।',
           ),
         ),
       ],
@@ -117,7 +125,7 @@ class SettingsScreen extends StatelessWidget {
             onPressed: () => Navigator.pop(dialogContext),
             child: const Text('বন্ধ করুন'),
           ),
-          ElevatedButton(
+          FilledButton(
             onPressed: () {
               Clipboard.setData(ClipboardData(text: json));
               Navigator.pop(dialogContext);
@@ -151,7 +159,7 @@ class SettingsScreen extends StatelessWidget {
             onPressed: () => Navigator.pop(dialogContext),
             child: const Text('বাতিল'),
           ),
-          ElevatedButton(
+          FilledButton(
             onPressed: () async {
               final ok = store.importJson(controller.text);
               Navigator.pop(dialogContext);
@@ -250,7 +258,7 @@ class _WorkspaceSectionState extends State<_WorkspaceSection> {
             onPressed: () => Navigator.pop(dialogContext),
             child: const Text('বাতিল'),
           ),
-          ElevatedButton(
+          FilledButton(
             onPressed: () => Navigator.pop(
                 dialogContext, controller.text.trim().toUpperCase()),
             child: const Text('যোগ দিন'),
@@ -321,7 +329,7 @@ class _WorkspaceSectionState extends State<_WorkspaceSection> {
             },
             child: const Text('চাবি কপি করুন'),
           ),
-          ElevatedButton(
+          FilledButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: const Text('ঠিক আছে'),
           ),
@@ -345,29 +353,33 @@ class _WorkspaceSectionState extends State<_WorkspaceSection> {
   Widget build(BuildContext context) {
     final ws = _workspace;
     if (ws == null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      return QardLedger(
         children: [
-          Text(SyncService.available
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(SyncService.available
                 ? 'সিঙ্ক চালু আছে — এই ওয়ার্কস্পেসের তথ্য সব ডিভাইসে একই থাকবে।'
                 : 'সিঙ্ক আসছে — Phase 2। এখনো শুধু এই ডিভাইসেই তথ্য থাকে।'),
+          ),
           ListTile(
+            leading: const Icon(Icons.group_add_outlined),
             title: const Text('ওয়ার্কস্পেসে যোগ দিন'),
-            trailing: const Icon(Icons.group_add),
+            trailing: const Icon(Icons.chevron_right),
             onTap: _join,
           ),
           ListTile(
+            leading: const Icon(Icons.add_circle_outline),
             title: const Text('নতুন ওয়ার্কস্পেস তৈরি করুন'),
-            trailing: const Icon(Icons.add),
+            trailing: const Icon(Icons.chevron_right),
             onTap: _create,
           ),
         ],
       );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return QardLedger(
       children: [
         ListTile(
+          leading: const Icon(Icons.group_outlined),
           title: Text(ws.name),
           subtitle: Text('চাবি: ${ws.accessKey}\nসদস্য: ${ws.memberNames.join(', ')}'),
         ),
@@ -386,12 +398,16 @@ class _WorkspaceSectionState extends State<_WorkspaceSection> {
             },
           ),
         ),
-        Text(SyncService.available
-                ? 'সিঙ্ক চালু আছে — এই ওয়ার্কস্পেসের তথ্য সব ডিভাইসে একই থাকবে।'
-                : 'সিঙ্ক আসছে — Phase 2। এখনো শুধু এই ডিভাইসেই তথ্য থাকে।'),
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(SyncService.available
+              ? 'সিঙ্ক চালু আছে — এই ওয়ার্কস্পেসের তথ্য সব ডিভাইসে একই থাকবে।'
+              : 'সিঙ্ক আসছে — Phase 2। এখনো শুধু এই ডিভাইসেই তথ্য থাকে।'),
+        ),
         ListTile(
+          leading: const Icon(Icons.logout_outlined),
           title: const Text('ওয়ার্কস্পেস ছেড়ে দিন'),
-          trailing: const Icon(Icons.logout),
+          trailing: const Icon(Icons.chevron_right),
           onTap: _leave,
         ),
       ],

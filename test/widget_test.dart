@@ -15,13 +15,13 @@ void main() {
     expect(find.text('কর্যে হাসানা'), findsOneWidget);
   });
 
-  testWidgets('home uses the cream/teal theme, not Our OS dark green',
+  testWidgets('home uses the teal seed theme, not Our OS dark green',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const QardHasanahApp());
     await tester.pumpAndSettle();
-    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
-    expect(scaffold.backgroundColor, QardColors.cream);
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.theme?.colorScheme.primary, QardColors.teal);
   });
 
   testWidgets('home shows totals in Taka and the overdue list',
@@ -38,7 +38,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const QardHasanahApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('ঋণ গ্রহণকারী'));
+    await tester.tap(find.byIcon(Icons.people_outlined));
     await tester.pumpAndSettle();
     expect(find.text('তানভীর রবিন'), findsOneWidget);
     await tester.tap(find.text('Done'));
@@ -53,10 +53,13 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const QardHasanahApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('ঋণ গ্রহণকারী'));
+    await tester.tap(find.byIcon(Icons.people_outlined));
     await tester.pumpAndSettle();
     await tester.tap(find.text('তানভীর রবিন'));
     await tester.pumpAndSettle();
+    // The loan history sits below the profile card; scroll it into
+    // view (ListView builds off-screen rows lazily).
+    await tester.scrollUntilVisible(find.text('১ম বার'), 200);
     expect(find.text('১ম বার'), findsOneWidget);
     expect(find.textContaining('মোট'), findsWidgets);
   });
@@ -65,7 +68,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const QardHasanahApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('ঋণ প্রদানকারী'));
+    await tester.tap(find.byIcon(Icons.handshake_outlined));
     await tester.pumpAndSettle();
     expect(find.text('মোঃ তৌফিকুল ইসলাম'), findsOneWidget);
     expect(find.text('তামিম'), findsOneWidget);
@@ -94,7 +97,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const QardHasanahApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('লেনদেনের ইতিহাস'));
+    await tester.tap(find.byIcon(Icons.history_outlined));
     await tester.pumpAndSettle();
     expect(find.textContaining('ঋণ প্রদান'), findsWidgets);
   });
@@ -110,6 +113,7 @@ void main() {
       find.text('আমাদের মূলনীতি'),
       200,
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('আমাদের মূলনীতি'));
     await tester.pumpAndSettle();
     expect(find.textContaining('আমাদের উদ্দেশ্য'), findsOneWidget);
@@ -129,7 +133,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const QardHasanahApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('সেটিংস'));
+    // Settings opens from the AppBar action (Expensy "More" pattern).
+    await tester.tap(find.byTooltip('সেটিংস'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Light'), findsOneWidget);
     expect(find.textContaining('Dark'), findsOneWidget);
@@ -137,17 +142,65 @@ void main() {
   });
 
   testWidgets(
-      'bottom nav switches between home, borrowers, lenders, history, settings',
+      'bottom nav switches between home, borrowers, lenders, history; settings opens from the AppBar',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const QardHasanahApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('ঋণ গ্রহণকারী'));
+    await tester.tap(find.byIcon(Icons.people_outlined));
     await tester.pumpAndSettle();
     expect(find.text('তানভীর রবিন'), findsOneWidget);
-    await tester.tap(find.text('ঋণ প্রদানকারী'));
+    await tester.tap(find.byIcon(Icons.handshake_outlined));
     await tester.pumpAndSettle();
     expect(find.text('মোঃ তৌফিকুল ইসলাম'), findsOneWidget);
+    await tester.tap(find.byTooltip('সেটিংস'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Light'), findsOneWidget);
+  });
+
+  testWidgets('nav fits a 360px phone without overflow', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const QardHasanahApp());
+    await tester.pumpAndSettle();
+    // Select each tab in turn; a long label overflowing the narrow
+    // nav bar surfaces as a RenderFlex error.
+    await tester.tap(find.byIcon(Icons.people_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.handshake_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.history_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.notifications_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.home_outlined));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('add button opens the add sheet', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const QardHasanahApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('যোগ করুন'));
+    await tester.pumpAndSettle();
+    expect(find.text('নতুন ঋণ গ্রহণকারী'), findsOneWidget);
+    expect(find.text('ঋণ যোগ করুন'), findsOneWidget);
+    await tester.tap(find.text('ঋণ যোগ করুন'));
+    await tester.pumpAndSettle();
+    expect(find.text('কার জন্য ঋণ?'), findsOneWidget);
+  });
+
+  testWidgets('dark theme loads without errors', (tester) async {
+    SharedPreferences.setMockInitialValues(
+        {'qard-hasanah-theme': 'dark'});
+    await tester.pumpWidget(const QardHasanahApp());
+    await tester.pumpAndSettle();
+    expect(find.text('কর্যে হাসানা'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('activity feed shows who added what, newest first',
@@ -155,7 +208,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const QardHasanahApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Activity'));
+    await tester.tap(find.byIcon(Icons.notifications_outlined));
     await tester.pumpAndSettle();
     expect(find.textContaining('added'), findsWidgets);
   });

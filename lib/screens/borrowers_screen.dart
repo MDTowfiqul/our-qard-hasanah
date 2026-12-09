@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../cards.dart';
 import '../models.dart';
+import '../theme.dart';
+import '../widgets/qard_components.dart';
 
 /// Borrowers list: search by name/ordinal + Status filter chips.
 /// Status is shown as `অবস্থা: <status>` (one Text widget) so the
@@ -25,10 +27,17 @@ class BorrowersScreen extends StatefulWidget {
 }
 
 class _BorrowersScreenState extends State<BorrowersScreen> {
+  final _searchController = TextEditingController();
   String _query = '';
   String _filter = 'All';
 
   static const _filters = ['All', 'Done', 'In progress', 'Not started'];
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,10 +57,19 @@ class _BorrowersScreenState extends State<BorrowersScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: TextField(
-            decoration: const InputDecoration(
+            controller: _searchController,
+            decoration: InputDecoration(
               hintText: 'নাম খুঁজুন',
-              prefixIcon: Icon(Icons.search),
-              border: OutlineInputBorder(),
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _query = '');
+                      },
+                    ),
             ),
             onChanged: (value) => setState(() => _query = value),
           ),
@@ -73,41 +91,65 @@ class _BorrowersScreenState extends State<BorrowersScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: QardSpacing.item),
         Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: shown.length,
-            itemBuilder: (context, i) {
-              final person = shown[i];
-              final cards =
-                  CardCalculator.cardsFor(person.id, widget.loans, today);
-              final badge = [
-                if (cards.red > 0) 'লাল কার্ড: ${cards.red}',
-                if (cards.yellow > 0) 'হলুদ কার্ড: ${cards.yellow}',
-              ].join('  •  ');
-              return Card(
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-                child: ListTile(
-                  title: Text(person.name),
-                  subtitle: Text(
-                    '${person.ordinalLabel}  •  অবস্থা: ${person.status}'
-                    '${badge.isEmpty ? '' : '  •  $badge'}',
+          child: shown.isEmpty
+              ? const SingleChildScrollView(
+                  child: QardEmptyState(
+                    icon: Icons.person_search_outlined,
+                    message: 'কোনো ঋণ গ্রহণকারী পাওয়া যায়নি',
+                    submessage: 'খোঁজ বা ফিল্টার বদলে আবার চেষ্টা করুন',
                   ),
-                  trailing: Text(
-                    person.totalTaka == null
-                        ? '—'
-                        : formatTaka(person.totalTaka!),
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  onTap: () => widget.onOpenPerson(person),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                  itemCount: shown.length,
+                  itemBuilder: (context, i) {
+                    final person = shown[i];
+                    final cards = CardCalculator.cardsFor(
+                        person.id, widget.loans, today);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _borrowerTile(context, person, cards),
+                    );
+                  },
                 ),
-              );
-            },
-          ),
         ),
       ],
+    );
+  }
+
+  Widget _borrowerTile(
+      BuildContext context, Person person, CardResult cards) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      child: ListTile(
+        leading: PersonAvatar(person.name),
+        title: Text(person.name),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${person.ordinalLabel}  •  অবস্থা: ${person.status}',
+              overflow: TextOverflow.ellipsis,
+            ),
+            if (cards.red > 0 || cards.yellow > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: CardBadges(cards: cards),
+              ),
+          ],
+        ),
+        isThreeLine: cards.red > 0 || cards.yellow > 0,
+        trailing: Text(
+          person.totalTaka == null ? '—' : formatTaka(person.totalTaka!),
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: scheme.onSurface,
+              ),
+        ),
+        onTap: () => widget.onOpenPerson(person),
+      ),
     );
   }
 }
