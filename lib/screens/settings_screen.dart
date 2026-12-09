@@ -80,7 +80,7 @@ class SettingsScreen extends StatelessWidget {
           'ওয়ার্কস্পেস',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         ),
-        const _WorkspaceSection(),
+        _WorkspaceSection(store: store),
         if (onOpenPrinciples != null)
           ListTile(
             title: const Text('আমাদের মূলনীতি'),
@@ -179,7 +179,11 @@ class SettingsScreen extends StatelessWidget {
 /// the key. Joining looks the key up in Firestore; while offline it
 /// reports that no workspace was found.
 class _WorkspaceSection extends StatefulWidget {
-  const _WorkspaceSection();
+  const _WorkspaceSection({required this.store});
+
+  /// The local store, for the initial upload when a workspace is
+  /// created (Task 23/24 migration).
+  final QardStore store;
 
   @override
   State<_WorkspaceSection> createState() => _WorkspaceSectionState();
@@ -284,6 +288,10 @@ class _WorkspaceSectionState extends State<_WorkspaceSection> {
     // Write the workspace document to Firestore so other members can
     // join with this key. No-op while Firebase is unavailable.
     await SyncService.createWorkspace(ws);
+    // Initial upload: the creator's local data becomes the workspace
+    // data (Task 23/24 migration). Writes by document ID, so this
+    // never duplicates. Joining members do NOT push — they pull.
+    await SyncService.pushAll(ws.id, widget.store);
     if (!mounted) return;
     showDialog<void>(
       context: context,

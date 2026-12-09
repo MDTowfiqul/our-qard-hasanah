@@ -1,10 +1,12 @@
 // ignore_for_file: deprecated_member_use // material.dart is deprecated in the CI Flutter version; the suggested replacement package is not a dependency, and the import still works.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
+import 'screens/activity_screen.dart';
 import 'screens/borrower_detail_screen.dart';
 import 'screens/borrowers_screen.dart';
 import 'screens/history_screen.dart';
@@ -50,11 +52,24 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
   ThemeMode _themeMode = ThemeMode.system;
   bool _onboarded = false;
   Workspace? _workspace;
+  final _subscriptions = <StreamSubscription>[];
 
   @override
   void initState() {
     super.initState();
+    // A push received while the app is open opens the Activity tab.
+    SyncService.onPushReceived = () {
+      if (mounted) setState(() => _tab = 4);
+    };
     _load();
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subscriptions) {
+      s.cancel();
+    }
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -96,7 +111,85 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
         _loading = false;
       });
     }
+    // Join the live sync streams for the restored workspace.
+    if (workspace != null) _subscribeSync(workspace);
   }
+
+  /// Subscribe to the workspace's live Firestore streams (Task 23).
+  /// Remote changes merge into the local store: persons take the
+  /// strictly-newer copy, loans use last-write-wins ([resolveConflict])
+  /// with the losing local edit recorded in the activity feed, and
+  /// activity events merge by ID. Nothing here recomputes stored
+  /// per-person totals.
+  void _subscribeSync(Workspace workspace) {
+    final store = _store;
+    if (store == null || !SyncService.available) return;
+    final wsId = workspace.id;
+    // Push anything queued while offline first.
+    SyncService.flushQueue();
+    _subscriptions.add(SyncService.personsStream(wsId).listen((remote) async {
+      var changed = false;
+      for (final rp in remote) {
+        final i = store.persons.indexWhere((p) => p.id == rp.id);
+        if (i < 0) {
+          store.upsertPerson(rp);
+          changed = true;
+        } else if (rp.created > store.persons[i].created) {
+          store.upsertPerson(rp);
+          changed = true;
+        }
+      }
+      if (changed) await _refresh();
+    }));
+    _subscriptions.add(SyncService.loansStream(wsId).listen((remote) async {
+      var changed = false;
+      for (final rl in remote) {
+        final i = store.loans.indexWhere((l) => l.id == rl.id);
+        if (i < 0) {
+          store.upsertLoan(rl);
+          changed = true;
+        } else {
+          final local = store.loans[i];
+          final winner = resolveConflict(local, rl);
+          final differs = rl.amountTaka != local.amountTaka ||
+              rl.note != local.note ||
+              rl.date != local.date ||
+              rl.promisedDate != local.promisedDate ||
+              rl.actualRepaymentDate != local.actualRepaymentDate ||
+              rl.ordinal != local.ordinal;
+          if (winner == rl && differs) {
+            // Remote won: the local edit is not silently dropped.
+            store.appendActivity(ActivityEvent(
+              id: 'e-sync-${local.id}-${DateTime.now().millisecondsSinceEpoch}',
+              actorName: 'Sync',
+              action: 'edited loan',
+              personId: local.personId,
+              amountTaka: local.amountTaka,
+              at: DateTime.now(),
+            ));
+            store.upsertLoan(rl);
+            changed = true;
+          }
+        }
+      }
+      if (changed) await _refresh();
+    }));
+    _subscriptions.add(SyncService.activityStream(wsId).listen((remote) async {
+      var changed = false;
+      for (final re in remote) {
+        if (!store.activity.any((e) => e.id == re.id)) {
+          store.appendActivity(re);
+          changed = true;
+        }
+      }
+      if (changed) await _refresh();
+    }));
+  }
+
+  List<ActivityEvent> _activityEvents(QardStore store) =>
+      store.activity.isNotEmpty
+          ? store.activity
+          : activityFromLoans(store.loans);
 
   Future<void> _refresh() async {
     await _store?.save();
@@ -363,7 +456,8 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
                       ),
                       _navButton(2, Icons.handshake, 'ঋণ প্রদানকারী'),
                       _navButton(3, Icons.history, 'লেনদেনের ইতিহাস'),
-                      _navButton(4, Icons.settings, 'সেটিংস'),
+                      _navButton(4, Icons.notifications, 'Activity'),
+                      _navButton(5, Icons.settings, 'সেটিংস'),
                     ],
                   ),
                 ),
@@ -389,6 +483,8 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
       case 3:
         return HistoryScreen(persons: store.persons, loans: store.loans);
       case 4:
+        return ActivityScreen(events: _activityEvents(store));
+      case 5:
         return SettingsScreen(
           onThemeChanged: _setTheme,
           store: store,

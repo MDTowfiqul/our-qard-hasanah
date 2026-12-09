@@ -29,7 +29,7 @@ class OnboardingScreen extends StatelessWidget {
             const SizedBox(height: 8),
             const Text('• ঋণ লিখে রাখুন — পরিমাণ, তারিখ, ওয়াদা'),
             const Text('• বকেয়া ও কার্ড এক নজরে দেখুন'),
-            const Text('• লাইভ সিঙ্ক আসছে — Phase 2'),
+            const Text('• ওয়ার্কস্পেসে যোগ দিলে সব ডিভাইসে লাইভ সিঙ্ক'),
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerRight,

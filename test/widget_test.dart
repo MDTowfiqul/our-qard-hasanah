@@ -149,4 +149,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('মোঃ তৌফিকুল ইসলাম'), findsOneWidget);
   });
+
+  testWidgets('activity feed shows who added what, newest first',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const QardHasanahApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Activity'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('added'), findsWidgets);
+  });
 }

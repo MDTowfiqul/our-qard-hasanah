@@ -271,6 +271,23 @@ class SyncService {
         .set(workspace.toJson());
   }
 
+  /// Push the whole local store to a workspace (initial upload when
+  /// a workspace is created, Task 23/24 migration). Writes by
+  /// document ID, so re-running it never duplicates. Stored
+  /// per-person totals go as recorded — never recomputed.
+  static Future<void> pushAll(String workspaceId, QardStore store) async {
+    if (!_available) return;
+    for (final p in store.persons) {
+      await pushPerson(workspaceId, p);
+    }
+    for (final l in store.loans) {
+      await pushLoan(workspaceId, l);
+    }
+    for (final e in store.activity) {
+      await pushActivity(workspaceId, e);
+    }
+  }
+
   /// Find a workspace by its access key. Null when Firebase is
   /// unavailable or no workspace carries that key.
   static Future<Workspace?> findWorkspaceByKey(String accessKey) async {
