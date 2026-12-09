@@ -104,6 +104,12 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const QardHasanahApp());
     await tester.pumpAndSettle();
+    // The principles card sits below the fold in the home ListView,
+    // so scroll it into view before tapping.
+    await tester.scrollUntilVisible(
+      find.text('আমাদের মূলনীতি'),
+      200,
+    );
     await tester.tap(find.text('আমাদের মূলনীতি'));
     await tester.pumpAndSettle();
     expect(find.textContaining('আমাদের উদ্দেশ্য'), findsOneWidget);

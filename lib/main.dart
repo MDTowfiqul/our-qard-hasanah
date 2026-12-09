@@ -28,6 +28,11 @@ class QardHasanahApp extends StatefulWidget {
 }
 
 class _QardHasanahAppState extends State<QardHasanahApp> {
+  // The State's own context sits above MaterialApp, so it has no
+  // Navigator ancestor. All pushes/dialogs go through this key instead;
+  // using Navigator.of(context) here crashes on a real phone too.
+  final _navigatorKey = GlobalKey<NavigatorState>();
+
   QardStore? _store;
   bool _loading = true;
   int _tab = 0;
@@ -91,7 +96,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
   void _openBorrower(Person person) {
     final store = _store;
     if (store == null) return;
-    Navigator.of(context).push(
+    _navigatorKey.currentState?.push(
       MaterialPageRoute(
         builder: (_) => BorrowerDetailScreen(
           person: person,
@@ -112,7 +117,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
   void _openLender(Person person) {
     final store = _store;
     if (store == null) return;
-    Navigator.of(context).push(
+    _navigatorKey.currentState?.push(
       MaterialPageRoute(
         builder: (_) => LenderDetailScreen(
           person: person,
@@ -127,7 +132,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
   }
 
   void _openPrinciples() {
-    Navigator.of(context).push(
+    _navigatorKey.currentState?.push(
       MaterialPageRoute(
         builder: (_) => Scaffold(
           appBar: AppBar(
@@ -143,9 +148,10 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
 
   Future<void> _showAddChoice() async {
     final store = _store;
-    if (store == null) return;
+    final navContext = _navigatorKey.currentContext;
+    if (store == null || navContext == null) return;
     final choice = await showDialog<String>(
-      context: context,
+      context: navContext,
       builder: (context) => SimpleDialog(
         title: const Text('যোগ করুন'),
         children: [
@@ -162,7 +168,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
     );
     if (!mounted) return;
     if (choice == 'borrower') {
-      final person = await showBorrowerDialog(context, null);
+      final person = await showBorrowerDialog(navContext, null);
       if (!mounted) return;
       if (person != null) {
         store.upsertPerson(person);
@@ -172,7 +178,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
       final borrowers =
           store.persons.where((p) => p.isBorrower).toList(growable: false);
       final person = await showDialog<Person>(
-        context: context,
+        context: navContext,
         builder: (context) => SimpleDialog(
           title: const Text('কার জন্য ঋণ?'),
           children: [
@@ -190,7 +196,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
             .where((l) => l.personId == person.id && l.kind == 'borrow')
             .length;
         final loan = await showLoanDialog(
-          context,
+          navContext,
           person.id,
           null,
           ordinal: loanOrdinal(count + 1),
@@ -239,6 +245,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'কর্যে হাসানা',
+      navigatorKey: _navigatorKey,
       theme: QardTheme.light(),
       darkTheme: QardTheme.dark(),
       themeMode: _themeMode,
