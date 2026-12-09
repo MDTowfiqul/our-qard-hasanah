@@ -2,12 +2,21 @@ import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models.dart';
 import '../store.dart';
 import 'activity.dart';
 import 'workspace.dart';
+
+/// Notification payload for an [ActivityEvent], ListKori-style:
+/// title names the actor, body is the event line in Taka.
+/// e.g. title 'Tamim — কর্যে হাসানা', body 'Tamim added loan ৳2,500'.
+Map<String, String> pushPayloadFor(ActivityEvent event) => {
+      'title': '${event.actorName} — কর্যে হাসানা',
+      'body': event.describe(),
+    };
 
 /// Last write wins on the same document ID: the loan with the larger
 /// `created` timestamp wins; on a tie the remote (later-arriving)
@@ -264,5 +273,53 @@ class SyncService {
         .get();
     if (snap.docs.isEmpty) return null;
     return Workspace.fromJson(snap.docs.first.data());
+  }
+
+  /// Called when a push notification arrives while the app is open.
+  /// Set by the app (main.dart) — e.g. to open the Activity tab.
+  static void Function()? onPushReceived;
+
+  static bool _pushListenerSet = false;
+
+  /// Register this device for push (Task 21): request permission,
+  /// register with FCM, and store the registration target under
+  /// `workspaces/{workspaceId}/members/{memberName}` so a server-side
+  /// trigger can target it. No-op while Firebase is unavailable.
+  ///
+  /// firebase_messaging 17.x reports the Firebase Installation ID
+  /// via [FirebaseMessaging.onRegistered] (the direct-send target);
+  /// it is stored as `fcmTarget`.
+  ///
+  /// NOTE: the app only registers the target and builds the payload
+  /// ([pushPayloadFor]). Actual delivery needs a server-side trigger
+  /// (FCM / Cloud Functions or a Firestore trigger) — that is out of
+  /// scope for this task and is listed as a follow-up, not assumed
+  /// to exist.
+  static Future<void> registerForPush(
+      String workspaceId, String memberName) async {
+    if (!_available) return;
+    try {
+      await FirebaseMessaging.instance.requestPermission();
+      final targetFuture = FirebaseMessaging.instance.onRegistered.first;
+      await FirebaseMessaging.instance.register();
+      final target =
+          await targetFuture.timeout(const Duration(seconds: 10));
+      await FirebaseFirestore.instance
+          .doc('workspaces/$workspaceId/members/$memberName')
+          .set({
+        'name': memberName,
+        'fcmTarget': target,
+        'updatedAt': DateTime.now().millisecondsSinceEpoch,
+      });
+      if (!_pushListenerSet) {
+        _pushListenerSet = true;
+        FirebaseMessaging.onMessage.listen((_) {
+          onPushReceived?.call();
+        });
+      }
+    } catch (_) {
+      // Push is best-effort: permission denied, registration
+      // timeout, or target unavailable must never break the app.
+    }
   }
 }

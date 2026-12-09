@@ -212,6 +212,11 @@ class _WorkspaceSectionState extends State<_WorkspaceSection> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_prefsKey, jsonEncode(ws.toJson()));
     SyncService.setWorkspace(ws.id);
+    // Register this device for push under the creator's name. Other
+    // members joining on their own phones register under the same
+    // first-member name until a member-name picker lands (follow-up).
+    await SyncService.registerForPush(
+        ws.id, ws.memberNames.isNotEmpty ? ws.memberNames.first : 'Towfiqul');
     if (mounted) setState(() => _workspace = ws);
   }
 

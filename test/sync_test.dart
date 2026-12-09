@@ -168,4 +168,17 @@ void main() {
     expect(resolveConflict(older, newer).amountTaka, 3000);
     expect(resolveConflict(newer, older).amountTaka, 3000);
   });
+
+  test('a new loan in the workspace creates a push payload with actor and amount',
+      () {
+    final payload = pushPayloadFor(ActivityEvent(
+        id: 'e1',
+        actorName: 'Tamim',
+        action: 'added loan',
+        personId: 'b01',
+        amountTaka: 2500,
+        at: DateTime(2026, 12, 9)));
+    expect(payload['title'], contains('Tamim'));
+    expect(payload['body'], contains('৳2,500'));
+  });
 }
