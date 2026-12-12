@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../i18n.dart';
 import '../theme.dart';
 import '../widgets/qard_components.dart';
 
@@ -69,7 +70,10 @@ class _WorkspaceSetupScreenState extends State<WorkspaceSetupScreen> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => _error = 'কাজটি করা যায়নি — ইন্টারনেট দেখে আবার চেষ্টা করুন',
+          () => _error = t(
+            'That did not work — check your connection and try again',
+            'কাজটি করা যায়নি — ইন্টারনেট দেখে আবার চেষ্টা করুন',
+          ),
         );
       }
     } finally {
@@ -99,11 +103,11 @@ class _WorkspaceSetupScreenState extends State<WorkspaceSetupScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'স্বাগতম, ${widget.memberName}',
+                              '${t('Welcome', 'স্বাগতম')}, ${widget.memberName}',
                               style: Theme.of(context).textTheme.titleLarge,
                             ),
                             Text(
-                              'কীভাবে শুরু করতে চান?',
+                              t('How would you like to start?', 'কীভাবে শুরু করতে চান?'),
                               style: Theme.of(context).textTheme.bodyMedium
                                   ?.copyWith(
                                     color: scheme.onSurface.withAlpha(153),
@@ -114,7 +118,7 @@ class _WorkspaceSetupScreenState extends State<WorkspaceSetupScreen> {
                       ),
                       IconButton(
                         icon: const Icon(Icons.logout_outlined),
-                        tooltip: 'সাইন আউট',
+                        tooltip: t('Sign out', 'সাইন আউট'),
                         onPressed: _busy ? null : widget.onSignOut,
                       ),
                     ],
@@ -123,9 +127,12 @@ class _WorkspaceSetupScreenState extends State<WorkspaceSetupScreen> {
                   _choiceCard(
                     context,
                     icon: Icons.person_outline,
-                    title: 'নিজের জন্য ব্যবহার করুন',
-                    subtitle: 'শুধু আপনার নিজের কর্যের হিসাব — অন্য কেউ দেখতে পাবে না',
-                    buttonLabel: 'আমার হিসাব শুরু করুন',
+                    title: t('Use it for yourself', 'নিজের জন্য ব্যবহার করুন'),
+                    subtitle: t(
+                      'Only your own Qard records — nobody else can see them',
+                      'শুধু আপনার নিজের কর্যের হিসাব — অন্য কেউ দেখতে পাবে না',
+                    ),
+                    buttonLabel: t('Start my account', 'আমার হিসাব শুরু করুন'),
                     onPressed: () => _run(
                       () => widget.onCreatePersonal(_json, _importLegacy),
                     ),
@@ -134,17 +141,23 @@ class _WorkspaceSetupScreenState extends State<WorkspaceSetupScreen> {
                   _choiceCard(
                     context,
                     icon: Icons.group_add_outlined,
-                    title: 'দল তৈরি করুন',
-                    subtitle:
-                        'আপনি অ্যাডমিন হবেন; সদস্যরা চাবি দিয়ে যোগ দেবে। '
-                        'ঋণগ্রহীতার ব্যক্তিগত তথ্য শুধু আপনি দেখতে পাবেন',
+                    title: t('Create a group', 'দল তৈরি করুন'),
+                    subtitle: t(
+                      'You will be the admin; members join with a key. '
+                          'Borrower private details stay visible to you only',
+                      'আপনি অ্যাডমিন হবেন; সদস্যরা চাবি দিয়ে যোগ দেবে। '
+                          'ঋণগ্রহীতার ব্যক্তিগত তথ্য শুধু আপনি দেখতে পাবেন',
+                    ),
                     extra: TextField(
                       controller: _groupName,
-                      decoration: const InputDecoration(
-                        labelText: 'দলের নাম (যেমন: আমাদের কর্যে হাসানা)',
+                      decoration: InputDecoration(
+                        labelText: t(
+                          'Group name (e.g. Our Qard Hasanah)',
+                          'দলের নাম (যেমন: আমাদের কর্যে হাসানা)',
+                        ),
                       ),
                     ),
-                    buttonLabel: 'দল তৈরি করুন',
+                    buttonLabel: t('Create group', 'দল তৈরি করুন'),
                     onPressed: () => _run(() async {
                       final key = await widget.onCreateGroup(
                         _groupName.text,
@@ -160,23 +173,29 @@ class _WorkspaceSetupScreenState extends State<WorkspaceSetupScreen> {
                   _choiceCard(
                     context,
                     icon: Icons.key_outlined,
-                    title: 'দলে যোগ দিন',
-                    subtitle: 'অ্যাডমিনের দেওয়া ৬ অক্ষরের চাবি লিখুন',
+                    title: t('Join a group', 'দলে যোগ দিন'),
+                    subtitle: t(
+                      'Enter the 6-character key from your admin',
+                      'অ্যাডমিনের দেওয়া ৬ অক্ষরের চাবি লিখুন',
+                    ),
                     extra: TextField(
                       controller: _joinKey,
                       textCapitalization: TextCapitalization.characters,
-                      decoration: const InputDecoration(
-                        labelText: 'চাবি',
-                        hintText: 'যেমন: K7M2QX',
+                      decoration: InputDecoration(
+                        labelText: t('Key', 'চাবি'),
+                        hintText: t('e.g. K7M2QX', 'যেমন: K7M2QX'),
                       ),
                     ),
-                    buttonLabel: 'যোগ দিন',
+                    buttonLabel: t('Join', 'যোগ দিন'),
                     onPressed: () => _run(() async {
                       final ok = await widget.onJoin(_joinKey.text);
                       if (!ok && mounted) {
                         setState(
                           () =>
-                              _error = 'এই চাবিটি দিয়ে কোনো দল পাওয়া যায়নি',
+                              _error = t(
+                                'No group found for that key',
+                                'এই চাবিটি দিয়ে কোনো দল পাওয়া যায়নি',
+                              ),
                         );
                       }
                     }),
@@ -189,11 +208,17 @@ class _WorkspaceSetupScreenState extends State<WorkspaceSetupScreen> {
                         onChanged: _busy
                             ? null
                             : (v) => setState(() => _importLegacy = v ?? false),
-                        title: const Text(
-                          'এই ডিভাইসের আগের তথ্য নতুন হিসাবে আমদানি করুন',
+                        title: Text(
+                          t(
+                            'Import earlier data from this device',
+                            'এই ডিভাইসের আগের তথ্য নতুন হিসাবে আমদানি করুন',
+                          ),
                         ),
-                        subtitle: const Text(
-                          'আগের সংস্করণের ঋণগ্রহীতা ও ঋণগুলো নিয়ে আসা হবে',
+                        subtitle: Text(
+                          t(
+                            'Borrowers and loans from the earlier version will be brought in',
+                            'আগের সংস্করণের ঋণগ্রহীতা ও ঋণগুলো নিয়ে আসা হবে',
+                          ),
                         ),
                       ),
                     ),
@@ -207,10 +232,15 @@ class _WorkspaceSetupScreenState extends State<WorkspaceSetupScreen> {
                         children: [
                           Row(
                             children: [
-                              const Expanded(
+                              Expanded(
                                 child: Text(
-                                  'ব্যাকআপ থেকে শুরু করুন (ঐচ্ছিক)',
-                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                  t(
+                                    'Start from a backup (optional)',
+                                    'ব্যাকআপ থেকে শুরু করুন (ঐচ্ছিক)',
+                                  ),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                               Switch(
@@ -225,9 +255,12 @@ class _WorkspaceSetupScreenState extends State<WorkspaceSetupScreen> {
                             TextField(
                               controller: _importJson,
                               maxLines: 6,
-                              decoration: const InputDecoration(
-                                hintText: 'ব্যাকআপ JSON এখানে বসান',
-                                border: OutlineInputBorder(),
+                              decoration: InputDecoration(
+                                hintText: t(
+                                  'Paste the backup here',
+                                  'ব্যাকআপটি এখানে বসান',
+                                ),
+                                border: const OutlineInputBorder(),
                               ),
                             ),
                         ],
@@ -305,12 +338,17 @@ class _WorkspaceSetupScreenState extends State<WorkspaceSetupScreen> {
     return showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('দল তৈরি হয়েছে'),
+        title: Text(t('Group created', 'দল তৈরি হয়েছে')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('সদস্যদের এই চাবিটি দিন — এটি দিয়ে তারা যোগ দেবে:'),
+            Text(
+              t(
+                'Give members this key — they join with it:',
+                'সদস্যদের এই চাবিটি দিন — এটি দিয়ে তারা যোগ দেবে:',
+              ),
+            ),
             const SizedBox(height: 12),
             Center(
               child: SelectableText(
@@ -329,11 +367,11 @@ class _WorkspaceSetupScreenState extends State<WorkspaceSetupScreen> {
               Clipboard.setData(ClipboardData(text: key));
               Navigator.pop(dialogContext);
             },
-            child: const Text('চাবি কপি করুন'),
+            child: Text(t('Copy key', 'চাবি কপি করুন')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('ঠিক আছে'),
+            child: Text(t('Done', 'ঠিক আছে')),
           ),
         ],
       ),

@@ -1,4 +1,5 @@
 import 'cards.dart';
+import 'i18n.dart';
 import 'models.dart';
 
 /// Display aggregates for the HisabBoi-style stat cards. These are
@@ -125,12 +126,12 @@ LenderSummary lenderSummary(List<Person> persons, List<Loan> loans) {
   );
 }
 
-/// Bengali greeting for the home header, by local hour.
+/// Greeting for the home header, by local hour.
 String greetingFor(DateTime now) {
   final h = now.hour;
-  if (h >= 5 && h < 12) return 'শুভ সকাল';
-  if (h >= 12 && h < 15) return 'শুভ দুপুর';
-  if (h >= 15 && h < 18) return 'শুভ বিকাল';
-  if (h >= 18 && h < 21) return 'শুভ সন্ধ্যা';
-  return 'শুভ রাত';
+  if (h >= 5 && h < 12) return t('Good morning', 'শুভ সকাল');
+  if (h >= 12 && h < 15) return t('Good noon', 'শুভ দুপুর');
+  if (h >= 15 && h < 18) return t('Good afternoon', 'শুভ বিকাল');
+  if (h >= 18 && h < 21) return t('Good evening', 'শুভ সন্ধ্যা');
+  return t('Good night', 'শুভ রাত');
 }

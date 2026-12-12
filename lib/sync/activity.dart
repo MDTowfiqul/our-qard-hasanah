@@ -1,3 +1,4 @@
+import '../i18n.dart';
 import '../models.dart';
 
 /// One activity event for the feed (Task 17). Local-only in Phase 1;
@@ -26,8 +27,23 @@ class ActivityEvent {
   // Display label for the person, e.g. '১ম ব্যক্তি' or a name.
   final String personLabel;
 
-  /// Bengali verb phrase for each stored action code. Old events
-  /// carry the English codes; the feed always renders Bengali.
+  /// Verb phrase for each stored action code, per language. Old
+  /// events carry the English codes; rendering follows the UI
+  /// language.
+  static const _actionEn = {
+    'added loan': 'added a loan of',
+    'recorded repayment': 'recorded a repayment of',
+    'edited loan': 'edited a loan of',
+    'deleted loan': 'deleted a loan of',
+    'added borrower': 'added a new borrower',
+    'added lender': 'added a new lender',
+    'edited person': 'edited details',
+    'deleted person': 'deleted',
+    'imported backup': 'restored a backup',
+    'restored backup': 'restored a backup',
+    'created backup': 'created a backup',
+  };
+
   static const _actionBn = {
     'added loan': 'ঋণ যোগ করেছেন',
     'recorded repayment': 'পরিশোধ রেকর্ড করেছেন',
@@ -37,17 +53,27 @@ class ActivityEvent {
     'added lender': 'নতুন ঋণদাতা যোগ করেছেন',
     'edited person': 'তথ্য সম্পাদনা করেছেন',
     'deleted person': 'মুছে ফেলেছেন',
-    'imported backup': 'ব্যাকআপ আমদানি করেছেন',
+    'imported backup': 'ব্যাকআপ ফিরিয়ে এনেছেন',
+    'restored backup': 'ব্যাকআপ ফিরিয়ে এনেছেন',
+    'created backup': 'ব্যাকআপ তৈরি করেছেন',
   };
 
-  /// Human-readable Bengali line, always in Taka, never dollars.
-  /// e.g. 'আপনি ৳2,500 ঋণ যোগ করেছেন (১ম ব্যক্তি)'.
+  /// Human-readable line in the UI language, always in Taka,
+  /// never dollars. e.g. 'You added a loan of ৳2,500 (1st person)'
+  /// / 'আপনি ৳2,500 ঋণ যোগ করেছেন (১ম ব্যক্তি)'.
   String describe() {
-    final actor = actorName == 'You' ? 'আপনি' : actorName;
-    final verb = _actionBn[action] ?? action;
+    final actor = actorName == 'You' ? t('You', 'আপনি') : actorName;
     final target = personLabel.isEmpty ? '' : ' ($personLabel)';
+    if (isBn) {
+      final verb = _actionBn[action] ?? action;
+      if (amountTaka > 0) {
+        return '$actor ${formatTaka(amountTaka)} $verb$target';
+      }
+      return '$actor $verb$target';
+    }
+    final verb = _actionEn[action] ?? action;
     if (amountTaka > 0) {
-      return '$actor ${formatTaka(amountTaka)} $verb$target';
+      return '$actor $verb ${formatTaka(amountTaka)}$target';
     }
     return '$actor $verb$target';
   }

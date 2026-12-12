@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../principles_content.dart';
 import 'workspace.dart';
 
 /// Workspace lifecycle boundary (2026-12-12 auth round): personal
@@ -45,6 +46,27 @@ abstract class WorkspaceService {
     required String uid,
     required String name,
   });
+
+  /// Admin renames the workspace.
+  Future<void> renameWorkspace({
+    required String workspaceId,
+    required String name,
+  });
+
+  /// Admin replaces the invite key: the old key stops working, a
+  /// fresh 6-character key is returned.
+  Future<String> regenerateInviteKey({required Workspace workspace});
+
+  /// Admin saves the workspace's principles override.
+  Future<void> savePrinciples({
+    required String workspaceId,
+    required List<PrincipleSection> principles,
+  });
+
+  /// Admin deletes the workspace: invite key, subcollection
+  /// documents (best-effort — Firestore has no cascade), then the
+  /// workspace document itself.
+  Future<void> deleteWorkspace({required Workspace workspace});
 }
 
 /// Firestore implementation. Join works without listing workspaces:
@@ -205,5 +227,83 @@ class FirestoreWorkspaceService implements WorkspaceService {
     required String name,
   }) async {
     await _workspaces.doc(workspaceId).update({'members.$uid.name': name});
+  }
+
+  @override
+  Future<void> renameWorkspace({
+    required String workspaceId,
+    required String name,
+  }) async {
+    await _workspaces.doc(workspaceId).update({'name': name.trim()});
+  }
+
+  @override
+  Future<String> regenerateInviteKey({required Workspace workspace}) async {
+    for (var attempt = 0; attempt < 5; attempt++) {
+      final key = generateAccessKey();
+      if (key == workspace.inviteKey) continue;
+      try {
+        await _db.doc('inviteKeys/$key').set({
+          'workspaceId': workspace.id,
+          'adminUid': workspace.adminUid,
+          'createdAt': DateTime.now().millisecondsSinceEpoch,
+        });
+      } on FirebaseException {
+        if (attempt == 4) rethrow;
+        continue;
+      }
+      await _workspaces.doc(workspace.id).update({'inviteKey': key});
+      if (workspace.inviteKey.isNotEmpty) {
+        try {
+          await _db.doc('inviteKeys/${workspace.inviteKey}').delete();
+        } catch (_) {}
+      }
+      return key;
+    }
+    throw StateError('unreachable');
+  }
+
+  @override
+  Future<void> savePrinciples({
+    required String workspaceId,
+    required List<PrincipleSection> principles,
+  }) async {
+    await _workspaces.doc(workspaceId).update({
+      'principles': principles.map((s) => s.toJson()).toList(),
+    });
+  }
+
+  @override
+  Future<void> deleteWorkspace({required Workspace workspace}) async {
+    final ref = _workspaces.doc(workspace.id);
+    // Best-effort subcollection cleanup (Firestore has no cascade
+    // delete on the client). Private details live one level deeper
+    // under each person.
+    Future<void> clearCollection(
+      CollectionReference<Map<String, dynamic>> col,
+    ) async {
+      try {
+        final snap = await col.limit(200).get();
+        for (final doc in snap.docs) {
+          await doc.reference.delete();
+        }
+      } catch (_) {}
+    }
+
+    try {
+      final persons = await ref.collection('persons').limit(200).get();
+      for (final p in persons.docs) {
+        await clearCollection(p.reference.collection('private'));
+      }
+    } catch (_) {}
+    for (final name in ['persons', 'loans', 'activity', 'backups', 'members']) {
+      await clearCollection(ref.collection(name));
+    }
+    if (workspace.inviteKey.isNotEmpty) {
+      try {
+        await _db.doc('inviteKeys/${workspace.inviteKey}').delete();
+      } catch (_) {}
+    }
+    await ref.delete();
   }
 }
