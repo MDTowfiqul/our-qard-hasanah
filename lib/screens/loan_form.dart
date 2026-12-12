@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use // material.dart is deprecated in the CI Flutter version; the suggested replacement package is not a dependency, and the import still works.
 import 'package:flutter/material.dart';
 
+import '../i18n.dart';
 import '../models.dart';
 import '../widgets/qard_components.dart';
 
@@ -9,12 +10,14 @@ import '../widgets/qard_components.dart';
 /// for a valid integer.
 String? validateAmount(String input) {
   final value = input.trim();
-  if (value.isEmpty) return 'পরিমাণ লিখুন';
+  if (value.isEmpty) return t('Enter an amount', 'পরিমাণ লিখুন');
   if (value.contains('\$') || value.contains(',') || value.contains('.')) {
-    return 'শুধু পূর্ণ সংখ্যা লিখুন (৳)';
+    return t('Whole numbers only (৳)', 'শুধু পূর্ণ সংখ্যা লিখুন (৳)');
   }
   final amount = int.tryParse(value);
-  if (amount == null || amount <= 0) return 'সঠিক পরিমাণ লিখুন';
+  if (amount == null || amount <= 0) {
+    return t('Enter a valid amount', 'সঠিক পরিমাণ লিখুন');
+  }
   return null;
 }
 
@@ -22,17 +25,23 @@ String? validateAmount(String input) {
 /// date. Returns an error string, or null when the dates are valid.
 String? validateLoanDates(String taken, String? promised, String? actual) {
   final takenDate = DateTime.tryParse(taken);
-  if (takenDate == null) return 'সঠিক তারিখ লিখুন';
+  if (takenDate == null) return t('Enter a valid date', 'সঠিক তারিখ লিখুন');
   if (promised != null && promised.isNotEmpty) {
     final p = DateTime.tryParse(promised);
     if (p == null || p.isBefore(takenDate)) {
-      return 'পরিশোধের তারিখ গ্রহণের তারিখের আগে হতে পারবে না';
+      return t(
+        'Repayment date cannot be before the date taken',
+        'পরিশোধের তারিখ গ্রহণের তারিখের আগে হতে পারবে না',
+      );
     }
   }
   if (actual != null && actual.isNotEmpty) {
     final a = DateTime.tryParse(actual);
     if (a == null || a.isBefore(takenDate)) {
-      return 'পরিশোধের তারিখ গ্রহণের তারিখের আগে হতে পারবে না';
+      return t(
+        'Repayment date cannot be before the date taken',
+        'পরিশোধের তারিখ গ্রহণের তারিখের আগে হতে পারবে না',
+      );
     }
   }
   return null;
@@ -94,14 +103,14 @@ Widget _sheetScaffold({
             Expanded(
               child: OutlinedButton(
                 onPressed: onCancel,
-                child: const Text('বাতিল'),
+                child: Text(t('Cancel', 'বাতিল')),
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: FilledButton(
                 onPressed: onSave,
-                child: const Text('সংরক্ষণ'),
+                child: Text(t('Save', 'সংরক্ষণ')),
               ),
             ),
           ],
@@ -183,88 +192,112 @@ Future<Person?> showBorrowerDialog(
         child: _sheetScaffold(
           context: context,
           title: existing == null
-              ? 'নতুন ঋণ গ্রহণকারী'
-              : 'ঋণ গ্রহণকারী সম্পাদনা',
+              ? t('New borrower', 'নতুন ঋণ গ্রহণকারী')
+              : t('Edit borrower', 'ঋণ গ্রহণকারী সম্পাদনা'),
           fields: [
             TextField(
               controller: name,
-              decoration: const InputDecoration(labelText: 'নাম'),
+              decoration: InputDecoration(labelText: t('Name', 'নাম')),
             ),
             const SizedBox(height: 4),
             DropdownButtonFormField<String>(
               initialValue: status,
-              decoration: const InputDecoration(labelText: 'অবস্থা'),
+              decoration: InputDecoration(labelText: t('Status', 'অবস্থা')),
               items: const [
                 'Done',
                 'In progress',
                 'Not started',
-              ].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+              ]
+                  .map(
+                    (s) =>
+                        DropdownMenuItem(value: s, child: Text(statusLabel(s))),
+                  )
+                  .toList(),
               onChanged: (v) => setState(() => status = v ?? status),
             ),
             TextField(
               controller: expense,
-              decoration: const InputDecoration(labelText: 'খরচের খাত'),
+              decoration: InputDecoration(
+                labelText: t('Expense category', 'খরচের খাত'),
+              ),
             ),
             if (isAdmin) ...[
               const SizedBox(height: 12),
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.lock_outline, size: 16),
-                  SizedBox(width: 6),
+                  const Icon(Icons.lock_outline, size: 16),
+                  const SizedBox(width: 6),
                   Text(
-                    'ব্যক্তিগত তথ্য — শুধু অ্যাডমিন দেখতে পাবেন',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                    t(
+                      'Private details — admin only',
+                      'ব্যক্তিগত তথ্য — শুধু অ্যাডমিন দেখতে পাবেন',
+                    ),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ],
               ),
               TextField(
                 controller: phone,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'ঋণ গ্রহনকারীর মোবাইল নম্বর',
+                decoration: InputDecoration(
+                  labelText: t('Borrower mobile number', 'ঋণ গ্রহনকারীর মোবাইল নম্বর'),
                 ),
               ),
               TextField(
                 controller: whatsapp,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'WhatsApp নম্বর'),
+                decoration: InputDecoration(
+                  labelText: t('WhatsApp number', 'WhatsApp নম্বর'),
+                ),
               ),
               TextField(
                 controller: messenger,
-                decoration: const InputDecoration(
-                  labelText: 'Messenger (ইউজারনেম বা লিংক)',
+                decoration: InputDecoration(
+                  labelText: t(
+                    'Messenger (username or link)',
+                    'Messenger (ইউজারনেম বা লিংক)',
+                  ),
                 ),
               ),
               TextField(
                 controller: telegram,
-                decoration: const InputDecoration(
-                  labelText: 'Telegram (ইউজারনেম বা লিংক)',
+                decoration: InputDecoration(
+                  labelText: t(
+                    'Telegram (username or link)',
+                    'Telegram (ইউজারনেম বা লিংক)',
+                  ),
                 ),
               ),
               TextField(
                 controller: father,
-                decoration: const InputDecoration(
-                  labelText: 'পিতা/স্বামীর নাম',
+                decoration: InputDecoration(
+                  labelText: t('Father / husband name', 'পিতা/স্বামীর নাম'),
                 ),
               ),
               TextField(
                 controller: witness,
-                decoration: const InputDecoration(labelText: 'সাক্ষীর নাম'),
+                decoration: InputDecoration(
+                  labelText: t('Witness name', 'সাক্ষীর নাম'),
+                ),
               ),
               TextField(
                 controller: witnessPhone,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'সাক্ষীর মোবাইল নম্বর',
+                decoration: InputDecoration(
+                  labelText: t('Witness mobile', 'সাক্ষীর মোবাইল নম্বর'),
                 ),
               ),
               TextField(
                 controller: present,
-                decoration: const InputDecoration(labelText: 'বর্তমান ঠিকানা'),
+                decoration: InputDecoration(
+                  labelText: t('Present address', 'বর্তমান ঠিকানা'),
+                ),
               ),
               TextField(
                 controller: permanent,
-                decoration: const InputDecoration(labelText: 'স্থায়ী ঠিকানা'),
+                decoration: InputDecoration(
+                  labelText: t('Permanent address', 'স্থায়ী ঠিকানা'),
+                ),
               ),
             ],
           ],
@@ -272,14 +305,14 @@ Future<Person?> showBorrowerDialog(
           onCancel: () => Navigator.pop(context),
           onSave: () {
             if (name.text.trim().isEmpty) {
-              setState(() => error = 'নাম লিখুন');
+              setState(() => error = t('Enter a name', 'নাম লিখুন'));
               return;
             }
             Navigator.pop(
               context,
               Person(
                 id: existing?.id ?? uid(),
-                ordinalLabel: existing?.ordinalLabel ?? 'নতুন ব্যক্তি',
+                ordinalLabel: existing?.ordinalLabel ?? t('New person', 'নতুন ব্যক্তি'),
                 name: name.text.trim(),
                 status: status,
                 phone: phone.text.trim(),
@@ -347,38 +380,50 @@ Future<Loan?> showLoanDialog(
         ),
         child: _sheetScaffold(
           context: context,
-          title: existing == null ? 'নতুন ঋণ' : 'ঋণ সম্পাদনা',
+          title: existing == null
+              ? t('New loan', 'নতুন ঋণ')
+              : t('Edit loan', 'ঋণ সম্পাদনা'),
           fields: [
             TextField(
               controller: amount,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'ঋণের পরিমাণ (৳)'),
+              decoration: InputDecoration(
+                labelText: t('Loan amount (৳)', 'ঋণের পরিমাণ (৳)'),
+              ),
             ),
             const SizedBox(height: 4),
             _dateField(
               context: context,
               controller: taken,
-              label: isLend ? 'ঋণ প্রদানের তারিখ' : 'ঋণ গ্রহনের তারিখ',
+              label: isLend
+                  ? t('Date given', 'ঋণ প্রদানের তারিখ')
+                  : t('Date taken', 'ঋণ গ্রহনের তারিখ'),
               refresh: () => setState(() {}),
             ),
             if (!isLend)
               _dateField(
                 context: context,
                 controller: promised,
-                label: 'ঋণ পরিশোধের তারিখ (ওয়াদা)',
+                label: t(
+                  'Repayment date (promised)',
+                  'ঋণ পরিশোধের তারিখ (ওয়াদা)',
+                ),
                 refresh: () => setState(() {}),
               ),
             if (!isLend)
               _dateField(
                 context: context,
                 controller: actual,
-                label: 'ঋণ পরিশোধের তারিখ (প্রকৃত)',
+                label: t(
+                  'Repayment date (actual)',
+                  'ঋণ পরিশোধের তারিখ (প্রকৃত)',
+                ),
                 refresh: () => setState(() {}),
               ),
             if (!isLend)
               TextField(
                 controller: note,
-                decoration: const InputDecoration(labelText: 'মন্তব্য'),
+                decoration: InputDecoration(labelText: t('Note', 'মন্তব্য')),
               ),
           ],
           error: error,
@@ -406,7 +451,7 @@ Future<Loan?> showLoanDialog(
                 id: existing?.id ?? uid(),
                 personId: personId,
                 kind: existing?.kind ?? kind,
-                ordinal: existing?.ordinal ?? ordinal ?? '১ম বার',
+                ordinal: existing?.ordinal ?? ordinal ?? loanOrdinal(1),
                 amountTaka: int.parse(amount.text.trim()),
                 date: taken.text.trim(),
                 promisedDate: isLend || promised.text.isEmpty

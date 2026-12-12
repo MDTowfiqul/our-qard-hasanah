@@ -2,27 +2,18 @@
 import 'package:flutter/material.dart';
 
 import '../auth/profile.dart';
+import '../i18n.dart';
 import '../theme.dart';
 import '../widgets/qard_components.dart';
 
-/// Own profile (2026-12-12 auth round): edit name, phone and social
-/// contacts; initials avatar (no image upload). Opened from the
-/// top-bar avatar; also links to settings, principles, sign out.
+/// Own profile editing (Round 3: lives inside Settings — the
+/// settings profile header opens this). Edit name, phone and social
+/// contacts; initials avatar (no image upload).
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({
-    super.key,
-    required this.profile,
-    required this.onSave,
-    required this.onOpenSettings,
-    required this.onOpenPrinciples,
-    required this.onSignOut,
-  });
+  const ProfileScreen({super.key, required this.profile, required this.onSave});
 
   final UserProfile profile;
   final Future<void> Function(UserProfile) onSave;
-  final VoidCallback onOpenSettings;
-  final VoidCallback onOpenPrinciples;
-  final VoidCallback onSignOut;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -49,7 +40,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _save() async {
     if (_name.text.trim().isEmpty) {
-      setState(() => _error = 'নাম লিখুন');
+      setState(() => _error = t('Enter your name', 'নাম লিখুন'));
       return;
     }
     setState(() {
@@ -67,13 +58,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('প্রোফাইল সংরক্ষিত হয়েছে')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t('Profile saved', 'প্রোফাইল সংরক্ষিত হয়েছে'))),
+      );
       Navigator.pop(context);
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'সংরক্ষণ করা যায়নি — আবার চেষ্টা করুন');
+        setState(
+          () => _error = t(
+            'Could not save — please try again',
+            'সংরক্ষণ করা যায়নি — আবার চেষ্টা করুন',
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -113,7 +109,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 children: [
                   Text(
                     widget.profile.name.isEmpty
-                        ? 'আমার প্রোফাইল'
+                        ? t('My profile', 'আমার প্রোফাইল')
                         : widget.profile.name,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
@@ -128,7 +124,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ],
         ),
         const SizedBox(height: QardSpacing.section),
-        const QardSectionHeader('প্রোফাইল সম্পাদনা'),
+        QardSectionHeader(t('Edit profile', 'প্রোফাইল সম্পাদনা')),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -137,43 +133,49 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 TextField(
                   controller: _name,
-                  decoration: const InputDecoration(
-                    labelText: 'নাম',
-                    prefixIcon: Icon(Icons.person_outline),
+                  decoration: InputDecoration(
+                    labelText: t('Name', 'নাম'),
+                    prefixIcon: const Icon(Icons.person_outline),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _phone,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'মোবাইল নম্বর',
-                    prefixIcon: Icon(Icons.call_outlined),
+                  decoration: InputDecoration(
+                    labelText: t('Mobile number', 'মোবাইল নম্বর'),
+                    prefixIcon: const Icon(Icons.call_outlined),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _whatsapp,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'WhatsApp নম্বর',
-                    prefixIcon: Icon(Icons.chat_outlined),
+                  decoration: InputDecoration(
+                    labelText: t('WhatsApp number', 'WhatsApp নম্বর'),
+                    prefixIcon: const Icon(Icons.chat_outlined),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _messenger,
-                  decoration: const InputDecoration(
-                    labelText: 'Messenger (ইউজারনেম বা লিংক)',
-                    prefixIcon: Icon(Icons.messenger_outline),
+                  decoration: InputDecoration(
+                    labelText: t(
+                      'Messenger (username or link)',
+                      'Messenger (ইউজারনেম বা লিংক)',
+                    ),
+                    prefixIcon: const Icon(Icons.messenger_outline),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _telegram,
-                  decoration: const InputDecoration(
-                    labelText: 'Telegram (ইউজারনেম বা লিংক)',
-                    prefixIcon: Icon(Icons.telegram),
+                  decoration: InputDecoration(
+                    labelText: t(
+                      'Telegram (username or link)',
+                      'Telegram (ইউজারনেম বা লিংক)',
+                    ),
+                    prefixIcon: const Icon(Icons.telegram),
                   ),
                 ),
                 if (_error != null) ...[
@@ -192,35 +194,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           height: 20,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('সংরক্ষণ করুন'),
+                      : Text(t('Save', 'সংরক্ষণ করুন')),
                 ),
               ],
             ),
           ),
-        ),
-        const SizedBox(height: QardSpacing.section),
-        QardLedger(
-          children: [
-            ListTile(
-              leading: const Icon(Icons.settings_outlined),
-              title: const Text('সেটিংস'),
-              subtitle: const Text('থিম, ওয়ার্কস্পেস, ব্যাকআপ'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: widget.onOpenSettings,
-            ),
-            ListTile(
-              leading: const Icon(Icons.menu_book_outlined),
-              title: const Text('আমাদের মূলনীতি'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: widget.onOpenPrinciples,
-            ),
-            ListTile(
-              leading: Icon(Icons.logout_outlined, color: scheme.error),
-              title: Text('সাইন আউট', style: TextStyle(color: scheme.error)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: widget.onSignOut,
-            ),
-          ],
         ),
       ],
     );

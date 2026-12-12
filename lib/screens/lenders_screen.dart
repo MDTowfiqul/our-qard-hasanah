@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use // material.dart is deprecated in the CI Flutter version; the suggested replacement package is not a dependency, and the import still works.
 import 'package:flutter/material.dart';
 
+import '../i18n.dart';
 import '../models.dart';
 import '../stats.dart';
 import '../theme.dart';
@@ -31,8 +32,11 @@ class LendersScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
         QardScreenHeader(
-          title: 'ঋণদাতা',
-          subtitle: '${lenders.length} জন পরিচালনা সদস্য',
+          title: t('Lenders', 'ঋণদাতা'),
+          subtitle: t(
+            '${lenders.length} management members',
+            '${lenders.length} জন পরিচালনা সদস্য',
+          ),
         ),
         const SizedBox(height: QardSpacing.item),
         Row(
@@ -40,7 +44,7 @@ class LendersScreen extends StatelessWidget {
           children: [
             Expanded(
               child: QardSummaryCard(
-                label: 'মোট প্রদান',
+                label: t('Total given', 'মোট প্রদান'),
                 value: formatTaka(summary.givenOut),
                 icon: Icons.north_east,
                 color: QardColors.emerald,
@@ -49,16 +53,16 @@ class LendersScreen extends StatelessWidget {
             const SizedBox(width: QardSpacing.tight),
             Expanded(
               child: QardSummaryCard(
-                label: 'সদস্য',
-                value: '${summary.memberCount} জন',
+                label: t('Members', 'সদস্য'),
+                value: peopleCount(summary.memberCount),
                 icon: Icons.group_outlined,
               ),
             ),
             const SizedBox(width: QardSpacing.tight),
             Expanded(
               child: QardSummaryCard(
-                label: 'ঋণ সংখ্যা',
-                value: '${summary.loanCount} বার',
+                label: t('Loans', 'ঋণ সংখ্যা'),
+                value: t('${summary.loanCount} times', '${summary.loanCount} বার'),
                 icon: Icons.receipt_long_outlined,
               ),
             ),
@@ -122,7 +126,7 @@ class LenderDetailScreen extends StatelessWidget {
           if (onSavePerson != null)
             IconButton(
               icon: const Icon(Icons.edit_outlined),
-              tooltip: 'সম্পাদনা',
+              tooltip: t('Edit', 'সম্পাদনা'),
               onPressed: () async {
                 final saved = await showBorrowerDialog(
                   context,
@@ -169,32 +173,38 @@ class LenderDetailScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ProfileRow(
-                    label: 'ঋণ প্রদানকারী',
+                    label: t('Lender', 'ঋণ প্রদানকারী'),
                     value: person.ordinalLabel,
                   ),
-                  ProfileRow(label: 'নাম', value: person.name),
+                  ProfileRow(label: t('Name', 'নাম'), value: person.name),
                   if (isAdmin) ...[
                     ProfileRow(
-                      label: 'পিতা/স্বামীর নাম',
+                      label: t('Father / husband name', 'পিতা/স্বামীর নাম'),
                       value: person.fatherOrHusbandName,
                     ),
-                    ProfileRow(label: 'মোবাইল নম্বর', value: person.phone),
-                    ProfileRow(label: 'সাক্ষীর নাম', value: person.witnessName),
                     ProfileRow(
-                      label: 'সাক্ষীর মোবাইল নম্বর',
+                      label: t('Mobile number', 'মোবাইল নম্বর'),
+                      value: person.phone,
+                    ),
+                    ProfileRow(
+                      label: t('Witness name', 'সাক্ষীর নাম'),
+                      value: person.witnessName,
+                    ),
+                    ProfileRow(
+                      label: t('Witness mobile', 'সাক্ষীর মোবাইল নম্বর'),
                       value: person.witnessPhone,
                     ),
                     ProfileRow(
-                      label: 'বর্তমান ঠিকানা',
+                      label: t('Present address', 'বর্তমান ঠিকানা'),
                       value: person.presentAddress,
                     ),
                     ProfileRow(
-                      label: 'স্থায়ী ঠিকানা',
+                      label: t('Permanent address', 'স্থায়ী ঠিকানা'),
                       value: person.permanentAddress,
                     ),
                   ],
                   ProfileRow(
-                    label: 'মোট ঋণের আদান প্রদান',
+                    label: t('Total loan transactions', 'মোট ঋণের আদান প্রদান'),
                     value: person.totalTaka == null
                         ? '—'
                         : formatTaka(person.totalTaka!),
@@ -209,7 +219,7 @@ class LenderDetailScreen extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const QardSectionHeader('ঋণ প্রদান ইতিহাস'),
+              QardSectionHeader(t('Lending history', 'ঋণ প্রদান ইতিহাস')),
               if (onSaveLoan != null)
                 FilledButton.icon(
                   onPressed: () async {
@@ -223,18 +233,18 @@ class LenderDetailScreen extends StatelessWidget {
                     if (saved != null) onSaveLoan!(saved);
                   },
                   icon: const Icon(Icons.add, size: 18),
-                  label: const Text('যোগ করুন'),
+                  label: Text(t('Add', 'যোগ করুন')),
                 ),
             ],
           ),
           const SizedBox(height: QardSpacing.tight),
           if (given.isEmpty)
-            const QardLedger(
+            QardLedger(
               children: [
                 QardEmptyState(
                   icon: Icons.volunteer_activism_outlined,
-                  message: 'কোনো ঋণ প্রদান নেই',
-                  submessage: 'প্রথম প্রদানটি যোগ করুন',
+                  message: t('No loans given yet', 'কোনো ঋণ প্রদান নেই'),
+                  submessage: t('Add the first one', 'প্রথম প্রদানটি যোগ করুন'),
                 ),
               ],
             )
@@ -248,7 +258,7 @@ class LenderDetailScreen extends StatelessWidget {
                       size: 44,
                     ),
                     title: Text(loan.ordinal),
-                    subtitle: Text('ঋণ প্রদানের তারিখ: ${loan.date}'),
+                    subtitle: Text('${t('Date given', 'ঋণ প্রদানের তারিখ')}: ${loan.date}'),
                     trailing: Text(
                       formatTaka(loan.amountTaka),
                       style: Theme.of(context).textTheme.titleSmall
