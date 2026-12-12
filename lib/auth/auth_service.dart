@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../i18n.dart';
 import 'auth_config.dart';
 
 /// The signed-in user, reduced to what the app needs. Keeping this
@@ -79,7 +80,7 @@ class FirebaseAuthService implements AuthService {
       final account = await GoogleSignIn.instance.authenticate();
       final idToken = account.authentication.idToken;
       if (idToken == null) {
-        throw const AuthException('Google সাইন-ইন সম্পূর্ণ হয়নি');
+        throw AuthException(t('Google sign-in did not complete', 'Google সাইন-ইন সম্পূর্ণ হয়নি'));
       }
       await _auth.signInWithCredential(
         GoogleAuthProvider.credential(idToken: idToken),
@@ -90,9 +91,9 @@ class FirebaseAuthService implements AuthService {
       throw AuthException(_messageFor(e.code));
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled) {
-        throw const AuthException('সাইন-ইন বাতিল করা হয়েছে');
+        throw AuthException(t('Sign-in was cancelled', 'সাইন-ইন বাতিল করা হয়েছে'));
       }
-      throw const AuthException('Google সাইন-ইন করা যায়নি — আবার চেষ্টা করুন');
+      throw AuthException(t('Google sign-in failed — please try again', 'Google সাইন-ইন করা যায়নি — আবার চেষ্টা করুন'));
     }
   }
 
@@ -147,17 +148,25 @@ class FirebaseAuthService implements AuthService {
   }
 
   String _messageFor(String code) => switch (code) {
-    'invalid-email' => 'ইমেইল ঠিকানাটি সঠিক নয়',
+    'invalid-email' => t('That email address is not valid', 'ইমেইল ঠিকানাটি সঠিক নয়'),
     'user-not-found' ||
     'wrong-password' ||
-    'invalid-credential' => 'ইমেইল বা পাসওয়ার্ড ভুল',
-    'email-already-in-use' => 'এই ইমেইলে আগেই অ্যাকাউন্ট আছে — সাইন ইন করুন',
-    'weak-password' => 'পাসওয়ার্ড আরও শক্ত করুন (কমপক্ষে ৬ অক্ষর)',
-    'user-disabled' => 'এই অ্যাকাউন্টটি বন্ধ করা হয়েছে',
-    'too-many-requests' =>
+    'invalid-credential' => t('Email or password is incorrect', 'ইমেইল বা পাসওয়ার্ড ভুল'),
+    'email-already-in-use' => t(
+      'An account already exists for this email — sign in instead',
+      'এই ইমেইলে আগেই অ্যাকাউন্ট আছে — সাইন ইন করুন',
+    ),
+    'weak-password' => t(
+      'Use a stronger password (at least 6 characters)',
+      'পাসওয়ার্ড আরও শক্ত করুন (কমপক্ষে ৬ অক্ষর)',
+    ),
+    'user-disabled' => t('This account has been disabled', 'এই অ্যাকাউন্টটি বন্ধ করা হয়েছে'),
+    'too-many-requests' => t(
+      'Too many attempts — please wait a while and try again',
       'অনেকবার চেষ্টা হয়েছে — কিছুক্ষণ পরে আবার চেষ্টা করুন',
-    'network-request-failed' => 'ইন্টারনেট সংযোগ নেই',
-    'popup-closed-by-user' => 'সাইন-ইন বাতিল করা হয়েছে',
-    _ => 'সাইন-ইন করা যায়নি — আবার চেষ্টা করুন',
+    ),
+    'network-request-failed' => t('No internet connection', 'ইন্টারনেট সংযোগ নেই'),
+    'popup-closed-by-user' => t('Sign-in was cancelled', 'সাইন-ইন বাতিল করা হয়েছে'),
+    _ => t('Sign-in failed — please try again', 'সাইন-ইন করা যায়নি — আবার চেষ্টা করুন'),
   };
 }

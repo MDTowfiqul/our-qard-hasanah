@@ -4,7 +4,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../cards.dart';
 import '../contacts.dart';
+import '../i18n.dart';
 import '../models.dart';
+import '../sync/backup_service.dart';
+import '../sync/workspace.dart';
 import '../theme.dart';
 
 /// Shared HisabBoi-adapted components (2026-12-12). Screens compose
@@ -459,10 +462,10 @@ class CardBadges extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (cards.red > 0) {
-      return _pill(context, 'লাল ${cards.red}', QardColors.cardRed);
+      return _pill(context, t('Red ${cards.red}', 'লাল ${cards.red}'), QardColors.cardRed);
     }
     if (cards.yellow > 0) {
-      return _pill(context, 'হলুদ ${cards.yellow}', QardColors.cardYellow);
+      return _pill(context, t('Yellow ${cards.yellow}', 'হলুদ ${cards.yellow}'), QardColors.cardYellow);
     }
     return const SizedBox.shrink();
   }
@@ -758,7 +761,7 @@ class _QardSpeedDialState extends State<QardSpeedDial>
             ),
         FloatingActionButton(
           heroTag: 'dial-main',
-          tooltip: 'যোগ করুন',
+          tooltip: t('Add', 'যোগ করুন'),
           onPressed: _toggle,
           child: AnimatedRotation(
             turns: _open ? 0.125 : 0,
@@ -784,7 +787,7 @@ class ContactChips extends StatelessWidget {
   Widget build(BuildContext context) {
     final chips = <(IconData, String, String)>[
       if (telUrl(person.phone) != null)
-        (Icons.call_outlined, 'কল করুন', telUrl(person.phone)!),
+        (Icons.call_outlined, t('Call', 'কল করুন'), telUrl(person.phone)!),
       if (whatsAppUrl(person.whatsapp) != null)
         (Icons.chat_outlined, 'WhatsApp', whatsAppUrl(person.whatsapp)!),
       if (messengerUrl(person.messenger) != null)
@@ -828,11 +831,158 @@ class AdminOnlyNote extends StatelessWidget {
         children: [
           Icon(Icons.lock_outline, size: 20, color: scheme.primary),
           const SizedBox(width: QardSpacing.tight),
-          const Expanded(
-            child: Text('যোগাযোগ ও ব্যক্তিগত তথ্য শুধু অ্যাডমিন দেখতে পারেন'),
+          Expanded(
+            child: Text(
+              t(
+                'Contact and personal details are visible to the admin only',
+                'যোগাযোগ ও ব্যক্তিগত তথ্য শুধু অ্যাডমিন দেখতে পারেন',
+              ),
+            ),
           ),
         ],
       ),
     );
   }
+}
+
+
+/// One-line role/member summary for a workspace, shared by the
+/// switcher sheet, Settings → Groups, and the group detail header.
+String workspaceSubtitle(Workspace ws, String uid) {
+  if (ws.isPersonal) return t('Personal — only you', 'ব্যক্তিগত — শুধু আপনি');
+  if (ws.isAdmin(uid)) {
+    return t(
+      'Admin • ${peopleCount(ws.members.length)}',
+      'অ্যাডমিন • ${ws.members.length} জন সদস্য',
+    );
+  }
+  return peopleCount(ws.members.length);
+}
+
+/// Run [action], reporting failure with one honest snackbar.
+/// Returns true on success.
+Future<bool> runGuarded(
+  BuildContext context,
+  Future<void> Function() action,
+) async {
+  try {
+    await action();
+    return true;
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            t(
+              'That did not work — check your connection and try again',
+              'কাজটি করা যায়নি — ইন্টারনেট দেখে আবার চেষ্টা করুন',
+            ),
+          ),
+        ),
+      );
+    }
+    return false;
+  }
+}
+
+/// One backup snapshot row with Restore/Delete actions (shared by
+/// Settings and the group detail screen).
+class BackupTile extends StatelessWidget {
+  const BackupTile({
+    super.key,
+    required this.backup,
+    required this.onRestore,
+    required this.onDelete,
+  });
+
+  final WorkspaceBackup backup;
+  final VoidCallback onRestore;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = backup;
+    return ListTile(
+      leading: Icon(
+        b.onDevice ? Icons.phone_android_outlined : Icons.cloud_done_outlined,
+      ),
+      title: Text(b.label.isEmpty ? stampLabel(b.at) : b.label),
+      subtitle: Text(
+        '${stampLabel(b.at)} • ${b.createdByName}'
+        '${b.onDevice ? ' • ${t('on this device', 'এই ডিভাইসে')}' : ''}',
+      ),
+      trailing: PopupMenuButton<String>(
+        onSelected: (choice) {
+          if (choice == 'restore') onRestore();
+          if (choice == 'delete') onDelete();
+        },
+        itemBuilder: (_) => [
+          PopupMenuItem(value: 'restore', child: Text(t('Restore', 'ফিরিয়ে আনুন'))),
+          PopupMenuItem(value: 'delete', child: Text(t('Delete', 'মুছুন'))),
+        ],
+      ),
+    );
+  }
+}
+
+/// Restore confirmation: names the snapshot date and promises the
+/// current state is saved first.
+Future<bool> confirmRestoreBackup(
+  BuildContext context,
+  WorkspaceBackup backup,
+) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(t('Restore this backup?', 'এই ব্যাকআপটি ফিরিয়ে আনবেন?')),
+      content: Text(
+        t(
+          'The group\'s records will return to how they were on '
+              '${stampLabel(backup.at)}. The current state is saved '
+              'as a backup first, so nothing is lost.',
+          'দলের হিসাব ${stampLabel(backup.at)} তারিখের অবস্থায় ফিরে যাবে। বর্তমান অবস্থা আগে ব্যাকআপ হিসেবে সংরক্ষিত হবে, তাই কিছুই হারাবে না।',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: Text(t('Cancel', 'বাতিল')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: Text(t('Restore', 'ফিরিয়ে আনুন')),
+        ),
+      ],
+    ),
+  );
+  return ok == true;
+}
+
+Future<bool> confirmDeleteBackup(
+  BuildContext context,
+  WorkspaceBackup backup,
+) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(t('Delete this backup?', 'এই ব্যাকআপটি মুছবেন?')),
+      content: Text(
+        t(
+          'The snapshot from ${stampLabel(backup.at)} will be removed.',
+          '${stampLabel(backup.at)} তারিখের স্ন্যাপশটটি মুছে যাবে।',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: Text(t('Cancel', 'বাতিল')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: Text(t('Delete', 'মুছুন')),
+        ),
+      ],
+    ),
+  );
+  return ok == true;
 }

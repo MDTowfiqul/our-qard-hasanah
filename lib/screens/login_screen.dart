@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../auth/auth_service.dart';
+import '../i18n.dart';
 import '../widgets/qard_components.dart';
 
 /// Login gate (2026-12-12 auth round): the link alone shows only
@@ -47,7 +48,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'সাইন-ইন করা যায়নি — আবার চেষ্টা করুন');
+        setState(() => _error = t('Sign-in failed — please try again', 'সাইন-ইন করা যায়নি — আবার চেষ্টা করুন'));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -56,15 +57,15 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _validate() {
     if (!_email.text.contains('@')) {
-      setState(() => _error = 'সঠিক ইমেইল লিখুন');
+      setState(() => _error = t('Enter a valid email', 'সঠিক ইমেইল লিখুন'));
       return false;
     }
     if (_password.text.length < 6) {
-      setState(() => _error = 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে');
+      setState(() => _error = t('Password must be at least 6 characters', 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে'));
       return false;
     }
     if (_signUp && _name.text.trim().isEmpty) {
-      setState(() => _error = 'আপনার নাম লিখুন');
+      setState(() => _error = t('Enter your name', 'আপনার নাম লিখুন'));
       return false;
     }
     return true;
@@ -87,14 +88,17 @@ class _LoginScreenState extends State<LoginScreen> {
                   const Center(child: QardLogo(size: 76)),
                   const SizedBox(height: 16),
                   Text(
-                    'কর্যে হাসানা',
+                    t('Qard Hasanah', 'কর্যে হাসানা'),
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineMedium
                         ?.copyWith(fontSize: 30),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'সুদমুক্ত ঋণের হিসাব — নিজের জন্য, বা দলের জন্য',
+                    t(
+                      'Interest-free loan tracking — for yourself, or your group',
+                      'সুদমুক্ত ঋণের হিসাব — নিজের জন্য, বা দলের জন্য',
+                    ),
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyMedium
                         ?.copyWith(color: scheme.onSurface.withAlpha(153)),
@@ -111,7 +115,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ? null
                                 : () => _run(widget.auth.signInWithGoogle),
                             icon: const Icon(Icons.login_outlined),
-                            label: const Text('Google দিয়ে সাইন ইন করুন'),
+                            label: Text(t('Sign in with Google', 'Google দিয়ে সাইন ইন করুন')),
                             style: OutlinedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(vertical: 14),
                             ),
@@ -125,7 +129,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   horizontal: 12,
                                 ),
                                 child: Text(
-                                  'অথবা ইমেইল দিয়ে',
+                                  t('or with email', 'অথবা ইমেইল দিয়ে'),
                                   style: TextStyle(
                                     color: scheme.onSurface.withAlpha(153),
                                     fontSize: 13,
@@ -139,9 +143,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           if (_signUp) ...[
                             TextField(
                               controller: _name,
-                              decoration: const InputDecoration(
-                                labelText: 'আপনার নাম',
-                                prefixIcon: Icon(Icons.person_outline),
+                              decoration: InputDecoration(
+                                labelText: t('Your name', 'আপনার নাম'),
+                                prefixIcon: const Icon(Icons.person_outline),
                               ),
                             ),
                             const SizedBox(height: 12),
@@ -149,18 +153,18 @@ class _LoginScreenState extends State<LoginScreen> {
                           TextField(
                             controller: _email,
                             keyboardType: TextInputType.emailAddress,
-                            decoration: const InputDecoration(
-                              labelText: 'ইমেইল',
-                              prefixIcon: Icon(Icons.mail_outline),
+                            decoration: InputDecoration(
+                              labelText: t('Email', 'ইমেইল'),
+                              prefixIcon: const Icon(Icons.mail_outline),
                             ),
                           ),
                           const SizedBox(height: 12),
                           TextField(
                             controller: _password,
                             obscureText: true,
-                            decoration: const InputDecoration(
-                              labelText: 'পাসওয়ার্ড',
-                              prefixIcon: Icon(Icons.lock_outline),
+                            decoration: InputDecoration(
+                              labelText: t('Password', 'পাসওয়ার্ড'),
+                              prefixIcon: const Icon(Icons.lock_outline),
                             ),
                             onSubmitted: (_) {
                               if (_validate()) {
@@ -226,8 +230,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                   )
                                 : Text(
                                     _signUp
-                                        ? 'অ্যাকাউন্ট তৈরি করুন'
-                                        : 'সাইন ইন করুন',
+                                        ? t('Create account', 'অ্যাকাউন্ট তৈরি করুন')
+                                        : t('Sign in', 'সাইন ইন করুন'),
                                   ),
                           ),
                           const SizedBox(height: 8),
@@ -240,8 +244,14 @@ class _LoginScreenState extends State<LoginScreen> {
                                     : () => setState(() => _signUp = !_signUp),
                                 child: Text(
                                   _signUp
-                                      ? 'আগেই অ্যাকাউন্ট আছে? সাইন ইন'
-                                      : 'নতুন? অ্যাকাউন্ট তৈরি করুন',
+                                      ? t(
+                                          'Already have an account? Sign in',
+                                          'আগেই অ্যাকাউন্ট আছে? সাইন ইন',
+                                        )
+                                      : t(
+                                          'New here? Create an account',
+                                          'নতুন? অ্যাকাউন্ট তৈরি করুন',
+                                        ),
                                 ),
                               ),
                               if (!_signUp)
@@ -251,7 +261,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                       : () async {
                                           if (!_email.text.contains('@')) {
                                             setState(
-                                              () => _error = 'আগে ইমেইল লিখুন',
+                                              () => _error = t(
+                                                'Enter your email first',
+                                                'আগে ইমেইল লিখুন',
+                                              ),
                                             );
                                             return;
                                           }
@@ -262,11 +275,14 @@ class _LoginScreenState extends State<LoginScreen> {
                                           );
                                           if (mounted && _error == null) {
                                             setState(
-                                              () => _notice = 'পাসওয়ার্ড বদলের লিংক ইমেইলে পাঠানো হয়েছে',
+                                              () => _notice = t(
+                                                'A password reset link was sent to your email',
+                                                'পাসওয়ার্ড বদলের লিংক ইমেইলে পাঠানো হয়েছে',
+                                              ),
                                             );
                                           }
                                         },
-                                  child: const Text('পাসওয়ার্ড ভুলে গেছেন?'),
+                                  child: Text(t('Forgot password?', 'পাসওয়ার্ড ভুলে গেছেন?')),
                                 ),
                             ],
                           ),
@@ -276,7 +292,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'আপনার তথ্য শুধু আপনি ও আপনার দলের সদস্যরাই দেখতে পাবেন।',
+                    t(
+                      'Only you and your group members can see your data.',
+                      'আপনার তথ্য শুধু আপনি ও আপনার দলের সদস্যরাই দেখতে পাবেন।',
+                    ),
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: scheme.onSurface.withAlpha(153)),

@@ -41,6 +41,7 @@ Future<void> pumpSignedIn(
     QardHasanahApp(
       auth: FakeAuthService(_user),
       workspaces: FakeWorkspaceService([ws]),
+      backups: FakeBackupService(),
     ),
   );
   await tester.pumpAndSettle();
@@ -58,17 +59,20 @@ void main() {
     expect(app.theme?.colorScheme.primary, QardColors.emerald);
   });
 
-  testWidgets('bottom nav: 4 Bengali labels, no কার্যকলাপ, center +', (
+  testWidgets('bottom nav: 4 English labels, activity bell, center +', (
     tester,
   ) async {
     await pumpSignedIn(tester);
-    for (final label in ['হোম', 'ঋণগ্রহীতা', 'ঋণদাতা', 'ইতিহাস']) {
+    for (final label in ['Home', 'Borrowers', 'Lenders', 'History']) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
-    // Activity moved to the top-bar bell.
-    expect(find.text('কার্যকলাপ'), findsNothing);
-    expect(find.byTooltip('কার্যকলাপ'), findsOneWidget);
-    expect(find.byTooltip('যোগ করুন'), findsOneWidget);
+    // Activity lives on the top-bar bell, not in the nav.
+    expect(find.text('Activity'), findsNothing);
+    expect(find.byTooltip('Activity'), findsOneWidget);
+    expect(find.byTooltip('Add'), findsOneWidget);
+    // Settings gear replaced the avatar (Round 3).
+    expect(find.byTooltip('Settings'), findsOneWidget);
+    expect(find.byTooltip('My profile'), findsNothing);
   });
 
   testWidgets('home shows totals in Taka and the overdue list', (tester) async {
@@ -100,7 +104,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.text('১ম বার'), 200);
       expect(find.text('১ম বার'), findsOneWidget);
-      expect(find.textContaining('মোট'), findsWidgets);
+      expect(find.textContaining('Total'), findsWidgets);
     },
   );
 
@@ -139,37 +143,42 @@ void main() {
     await pumpSignedIn(tester);
     await tester.tap(find.byIcon(Icons.history_outlined));
     await tester.pumpAndSettle();
-    expect(find.textContaining('ঋণ প্রদান'), findsWidgets);
+    expect(find.textContaining('Loan of'), findsWidgets);
   });
 
-  testWidgets('principles shows the 8 sections and the 4 members', (
+  testWidgets('principles shows the 8 sections and the workspace members', (
     tester,
   ) async {
     await pumpSignedIn(tester);
-    await tester.scrollUntilVisible(find.text('আমাদের মূলনীতি'), 200);
+    await tester.scrollUntilVisible(find.text('Our Principles'), 200);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('আমাদের মূলনীতি'));
+    await tester.tap(find.text('Our Principles'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('আমাদের উদ্দেশ্য'), findsOneWidget);
-    expect(find.text('মোঃ তৌফিকুল ইসলাম'), findsWidgets);
-    await tester.scrollUntilVisible(find.textContaining('সাক্ষী নীতি'), 200);
-    expect(find.textContaining('সাক্ষী নীতি'), findsOneWidget);
+    expect(find.textContaining('1. Our Purpose'), findsOneWidget);
+    // Members come from the workspace, not a hardcoded list.
+    expect(find.text('Towfiqul'), findsWidgets);
+    expect(find.text('Tamim'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('7. Witness Policy'),
+      200,
+    );
+    expect(find.textContaining('7. Witness Policy'), findsOneWidget);
   });
 
-  testWidgets('profile opens from the avatar; settings from profile', (
+  testWidgets('settings gear opens settings; profile lives inside', (
     tester,
   ) async {
     await pumpSignedIn(tester);
-    await tester.tap(find.byTooltip('আমার প্রোফাইল'));
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
-    expect(find.text('প্রোফাইল সম্পাদনা'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('সেটিংস'), 200,
-        scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.text('সেটিংস'));
+    expect(find.text('Light'), findsOneWidget);
+    expect(find.text('Dark'), findsOneWidget);
+    expect(find.text('System'), findsOneWidget);
+    expect(find.text('Edit profile'), findsOneWidget);
+    await tester.tap(find.text('Edit profile'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Light'), findsOneWidget);
-    expect(find.textContaining('Dark'), findsOneWidget);
-    expect(find.textContaining('System'), findsOneWidget);
+    expect(find.text('Name'), findsOneWidget);
+    expect(find.text('Save'), findsOneWidget);
   });
 
   testWidgets('bottom nav switches tabs; bell opens activity', (tester) async {
@@ -180,10 +189,10 @@ void main() {
     await tester.tap(find.byIcon(Icons.handshake_outlined));
     await tester.pumpAndSettle();
     expect(find.text('মোঃ তৌফিকুল ইসলাম'), findsOneWidget);
-    await tester.tap(find.byTooltip('কার্যকলাপ'));
+    await tester.tap(find.byTooltip('Activity'));
     await tester.pumpAndSettle();
-    // Bengali activity lines, no 1970 dates.
-    expect(find.textContaining('ঋণ যোগ করেছেন'), findsWidgets);
+    // English activity lines, no 1970 dates.
+    expect(find.textContaining('added a loan'), findsWidgets);
     expect(find.textContaining('1970'), findsNothing);
   });
 
@@ -195,7 +204,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await pumpSignedIn(tester);
-    for (final label in ['হোম', 'ঋণগ্রহীতা', 'ঋণদাতা', 'ইতিহাস']) {
+    for (final label in ['Home', 'Borrowers', 'Lenders', 'History']) {
       expect(find.text(label), findsWidgets, reason: label);
     }
     await tester.tap(find.byIcon(Icons.people_outlined));
@@ -211,13 +220,13 @@ void main() {
 
   testWidgets('center add button expands the speed dial', (tester) async {
     await pumpSignedIn(tester);
-    await tester.tap(find.byTooltip('যোগ করুন'));
+    await tester.tap(find.byTooltip('Add'));
     await tester.pumpAndSettle();
-    expect(find.text('নতুন ঋণ গ্রহণকারী'), findsOneWidget);
-    expect(find.text('ঋণ যোগ করুন'), findsOneWidget);
-    await tester.tap(find.text('ঋণ যোগ করুন'));
+    expect(find.text('New borrower'), findsOneWidget);
+    expect(find.text('Add loan'), findsOneWidget);
+    await tester.tap(find.text('Add loan'));
     await tester.pumpAndSettle();
-    expect(find.text('কার জন্য ঋণ?'), findsOneWidget);
+    expect(find.text('Loan for whom?'), findsOneWidget);
   });
 
   testWidgets('dark theme loads without errors', (tester) async {

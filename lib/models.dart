@@ -1,3 +1,5 @@
+import 'i18n.dart';
+
 // Models. Data is plain JSON, so it works identically on web, Android,
 // iOS, Windows, macOS and Linux.
 //
@@ -254,8 +256,14 @@ class HistoryEvent {
       kind: repaid ? 'repaid' : 'given',
       amountTaka: loan.amountTaka,
       title: repaid
-          ? '${person.ordinalLabel}কে ${loan.amountTaka} টাকা ফেরত প্রদান'
-          : '${person.ordinalLabel}কে ${loan.amountTaka} টাকা ঋণ প্রদান',
+          ? t(
+              'Repaid ${formatTaka(loan.amountTaka)} to ${person.name}',
+              '${person.ordinalLabel}কে ${loan.amountTaka} টাকা ফেরত প্রদান',
+            )
+          : t(
+              'Loan of ${formatTaka(loan.amountTaka)} to ${person.name}',
+              '${person.ordinalLabel}কে ${loan.amountTaka} টাকা ঋণ প্রদান',
+            ),
     );
   }
 }
@@ -273,49 +281,25 @@ String formatTaka(int amountTaka) {
   return '${negative ? '-' : ''}৳${parts.join(',')}';
 }
 
-/// Bengali ordinal label for the nth person, e.g. 1 -> '১ম ব্যক্তি'.
-String bengaliOrdinal(int n) {
-  const ordinals = [
-    '১ম',
-    '২য়',
-    '৩য়',
-    '৪র্থ',
-    '৫ম',
-    '৬ষ্ঠ',
-    '৭ম',
-    '৮ম',
-    '৯ম',
-    '১০ম',
-    '১১তম',
-    '১২তম',
-    '১৩তম',
-    '১৪তম',
-    '১৫তম',
-    '১৬তম',
-    '১৭তম',
-    '১৮তম',
-    '১৯তম',
-    '২০তম',
-    '২১তম',
-    '২২তম',
-    '২৩তম',
-    '২৪তম',
-    '২৫তম',
-    '২৬তম',
-    '২৭তম',
-    '২৮তম',
-    '২৯তম',
-    '৩০তম',
-  ];
-  if (n >= 1 && n <= ordinals.length) return '${ordinals[n - 1]} ব্যক্তি';
-  return '$nতম ব্যক্তি';
-}
-
 String uid() =>
     '${DateTime.now().millisecondsSinceEpoch}${(DateTime.now().microsecond % 1000)}';
 
-/// Loan ordinal label for the nth loan, e.g. 1 -> '১ম বার'.
+/// Loan ordinal label for the nth loan, e.g. 1 -> '1st time' /
+/// '১ম বার'. Stored on the loan at creation, in the then-current
+/// language.
 String loanOrdinal(int n) {
+  if (!isBn) {
+    final suffix = switch (n % 100) {
+      11 || 12 || 13 => 'th',
+      _ => switch (n % 10) {
+        1 => 'st',
+        2 => 'nd',
+        3 => 'rd',
+        _ => 'th',
+      },
+    };
+    return '$n$suffix time';
+  }
   const ordinals = [
     '১ম',
     '২য়',

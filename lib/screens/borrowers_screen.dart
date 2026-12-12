@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../cards.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../stats.dart';
 import '../theme.dart';
@@ -63,9 +64,12 @@ class _BorrowersScreenState extends State<BorrowersScreen> {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
         QardScreenHeader(
-          title: 'ঋণগ্রহীতা',
-          subtitle: '${borrowers.length} জন ঋণ গ্রহণকারী',
-          actionLabel: 'যোগ করুন',
+          title: t('Borrowers', 'ঋণগ্রহীতা'),
+          subtitle: t(
+            '${borrowers.length} borrowers',
+            '${borrowers.length} জন ঋণ গ্রহণকারী',
+          ),
+          actionLabel: t('Add', 'যোগ করুন'),
           onAction: widget.onAddBorrower,
         ),
         const SizedBox(height: QardSpacing.item),
@@ -74,7 +78,7 @@ class _BorrowersScreenState extends State<BorrowersScreen> {
           children: [
             Expanded(
               child: QardSummaryCard(
-                label: 'বাকি আছে',
+                label: t('Outstanding', 'বাকি আছে'),
                 value: formatTaka(summary.outstanding),
                 icon: Icons.north_east,
                 color: summary.outstanding > 0
@@ -85,7 +89,7 @@ class _BorrowersScreenState extends State<BorrowersScreen> {
             const SizedBox(width: QardSpacing.tight),
             Expanded(
               child: QardSummaryCard(
-                label: 'মোট পরিশোধ',
+                label: t('Total repaid', 'মোট পরিশোধ'),
                 value: formatTaka(summary.repaid),
                 icon: Icons.south_west,
                 color: QardColors.emerald,
@@ -94,8 +98,8 @@ class _BorrowersScreenState extends State<BorrowersScreen> {
             const SizedBox(width: QardSpacing.tight),
             Expanded(
               child: QardSummaryCard(
-                label: 'বকেয়া',
-                value: '${summary.overduePeople} জন',
+                label: t('Overdue', 'বকেয়া'),
+                value: peopleCount(summary.overduePeople),
                 icon: Icons.schedule,
                 color: summary.overduePeople > 0
                     ? QardColors.warning
@@ -108,7 +112,7 @@ class _BorrowersScreenState extends State<BorrowersScreen> {
         TextField(
           controller: _searchController,
           decoration: InputDecoration(
-            hintText: 'নাম খুঁজুন',
+            hintText: t('Search by name', 'নাম খুঁজুন'),
             prefixIcon: const Icon(Icons.search),
             suffixIcon: _query.isEmpty
                 ? null
@@ -131,7 +135,7 @@ class _BorrowersScreenState extends State<BorrowersScreen> {
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
-                    label: Text(f == 'All' ? 'সব' : f),
+                    label: Text(f == 'All' ? t('All', 'সব') : statusLabel(f)),
                     selected: _filter == f,
                     onSelected: (_) => setState(() => _filter = f),
                   ),
@@ -141,12 +145,15 @@ class _BorrowersScreenState extends State<BorrowersScreen> {
         ),
         const SizedBox(height: QardSpacing.item),
         if (shown.isEmpty)
-          const QardLedger(
+          QardLedger(
             children: [
               QardEmptyState(
                 icon: Icons.person_search_outlined,
-                message: 'কোনো ঋণ গ্রহণকারী পাওয়া যায়নি',
-                submessage: 'খোঁজ বা ফিল্টার বদলে আবার চেষ্টা করুন',
+                message: t('No borrowers found', 'কোনো ঋণ গ্রহণকারী পাওয়া যায়নি'),
+                submessage: t(
+                  'Try a different search or filter',
+                  'খোঁজ বা ফিল্টার বদলে আবার চেষ্টা করুন',
+                ),
               ),
             ],
           )
@@ -173,7 +180,7 @@ class _BorrowersScreenState extends State<BorrowersScreen> {
       leading: PersonAvatar(person.name),
       title: Text(person.name, overflow: TextOverflow.ellipsis),
       subtitle: Text(
-        '${person.ordinalLabel}  •  অবস্থা: ${person.status}',
+        '${person.ordinalLabel}  •  ${t('Status', 'অবস্থা')}: ${statusLabel(person.status)}',
         overflow: TextOverflow.ellipsis,
       ),
       trailing: Column(

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:qard_hasanah/i18n.dart';
 import 'package:qard_hasanah/models.dart';
 import 'package:qard_hasanah/seed.dart';
 import 'package:qard_hasanah/store.dart';
@@ -9,7 +10,8 @@ import 'package:qard_hasanah/sync/sync_service.dart';
 import 'package:qard_hasanah/sync/workspace.dart';
 
 void main() {
-  test('activity describes who did what, in Bengali and Taka', () {
+  test('activity describes who did what, in the UI language and Taka', () {
+    addTearDown(() => langNotifier.value = 'en');
     final e = ActivityEvent(
       id: 'e1',
       actorName: 'Towfiqul',
@@ -21,10 +23,14 @@ void main() {
     );
     expect(e.describe(), contains('Towfiqul'));
     expect(e.describe(), contains('৳2,500'));
-    expect(e.describe(), contains('ঋণ যোগ করেছেন'));
+    expect(e.describe(), contains('added a loan of'));
     expect(e.describe(), contains('১ম ব্যক্তি'));
     expect(e.describe().contains('\$'), isFalse);
-    // The legacy 'You' actor renders as আপনি.
+    // Bengali mode renders the same event in Bengali.
+    langNotifier.value = 'bn';
+    expect(e.describe(), contains('ঋণ যোগ করেছেন'));
+    langNotifier.value = 'en';
+    // The legacy 'You' actor renders as আপনি in Bengali mode.
     final mine = ActivityEvent(
       id: 'e2',
       actorName: 'You',
@@ -33,6 +39,9 @@ void main() {
       amountTaka: 1000,
       at: DateTime(2026, 12, 9),
     );
+    expect(mine.describe(), startsWith('You'));
+    expect(mine.describe(), contains('recorded a repayment of'));
+    langNotifier.value = 'bn';
     expect(mine.describe(), startsWith('আপনি'));
     expect(mine.describe(), contains('পরিশোধ রেকর্ড করেছেন'));
   });

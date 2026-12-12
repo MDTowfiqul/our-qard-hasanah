@@ -6,6 +6,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../auth/profile.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../store.dart';
 import 'activity.dart';
@@ -13,7 +14,7 @@ import 'activity.dart';
 /// Notification payload for an [ActivityEvent], ListKori-style:
 /// title names the actor, body is the Bengali event line in Taka.
 Map<String, String> pushPayloadFor(ActivityEvent event) => {
-  'title': '${event.actorName} — কর্যে হাসানা',
+  'title': '${event.actorName} — ${t('Qard Hasanah', 'কর্যে হাসানা')}',
   'body': event.describe(),
 };
 

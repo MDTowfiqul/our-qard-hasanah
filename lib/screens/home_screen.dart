@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../cards.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../stats.dart';
 import '../theme.dart';
@@ -62,19 +63,19 @@ class HomeScreen extends StatelessWidget {
           children: [
             Expanded(
               child: QardStatCard(
-                label: 'মোট প্রদান',
+                label: t('Total given', 'মোট প্রদান'),
                 value: formatTaka(stats.givenOut),
                 icon: Icons.north_east,
-                caption: 'সদস্যদের দেওয়া ঋণ',
+                caption: t('Loans given by members', 'সদস্যদের দেওয়া ঋণ'),
               ),
             ),
             const SizedBox(width: QardSpacing.item),
             Expanded(
               child: QardStatCard(
-                label: 'মোট পরিশোধ',
+                label: t('Total repaid', 'মোট পরিশোধ'),
                 value: formatTaka(stats.repaid),
                 icon: Icons.undo,
-                caption: 'ফেরত পাওয়া টাকা',
+                caption: t('Money received back', 'ফেরত পাওয়া টাকা'),
               ),
             ),
           ],
@@ -85,21 +86,23 @@ class HomeScreen extends StatelessWidget {
           children: [
             Expanded(
               child: QardStatCard(
-                label: 'বাকি আছে',
+                label: t('Outstanding', 'বাকি আছে'),
                 value: formatTaka(stats.outstanding),
                 icon: Icons.account_balance_wallet_outlined,
-                caption: 'এখনো পাওনা',
+                caption: t('Still to receive', 'এখনো পাওনা'),
                 color: stats.outstanding > 0 ? QardColors.warning : null,
               ),
             ),
             const SizedBox(width: QardSpacing.item),
             Expanded(
               child: QardStatCard(
-                label: 'মেয়াদ পেরিয়েছে',
-                value: '${stats.overduePeople} জন',
+                label: t('Overdue', 'মেয়াদ পেরিয়েছে'),
+                value: peopleCount(stats.overduePeople),
                 icon: Icons.schedule,
-                caption:
-                    'হলুদ ${stats.yellowCards}  •  লাল ${stats.redCards}',
+                caption: t(
+                  'Yellow ${stats.yellowCards}  •  Red ${stats.redCards}',
+                  'হলুদ ${stats.yellowCards}  •  লাল ${stats.redCards}',
+                ),
                 color: stats.redCards > 0
                     ? QardColors.cardRed
                     : (stats.yellowCards > 0
@@ -111,22 +114,29 @@ class HomeScreen extends StatelessWidget {
         ),
         const SizedBox(height: QardSpacing.item),
         QardOverviewCard(
-          label: 'সারসংক্ষেপ — মোট পাওনা',
+          label: t('Overview — total outstanding', 'সারসংক্ষেপ — মোট পাওনা'),
           value: formatTaka(stats.outstanding),
           sublabel: overdue.isEmpty
-              ? 'কোনো বকেয়া ঋণ নেই'
-              : '${overdue.length} জনের বকেয়া আছে  •  '
-                  'হলুদ কার্ড ${stats.yellowCards}, লাল কার্ড ${stats.redCards}',
+              ? t('No overdue loans', 'কোনো বকেয়া ঋণ নেই')
+              : t(
+                  '${peopleCount(overdue.length)} overdue  •  '
+                      'Yellow cards ${stats.yellowCards}, red cards ${stats.redCards}',
+                  '${overdue.length} জনের বকেয়া আছে  •  '
+                      'হলুদ কার্ড ${stats.yellowCards}, লাল কার্ড ${stats.redCards}',
+                ),
         ),
         const SizedBox(height: QardSpacing.section),
-        const QardSectionHeader('বকেয়া ঋণ'),
+        QardSectionHeader(t('Overdue loans', 'বকেয়া ঋণ')),
         if (overdue.isEmpty)
           QardLedger(
             children: [
               QardEmptyState(
                 icon: Icons.check_circle_outline,
-                message: 'কোনো বকেয়া ঋণ নেই',
-                submessage: 'সব ঋণ সময়মতো পরিশোধ হয়েছে',
+                message: t('No overdue loans', 'কোনো বকেয়া ঋণ নেই'),
+                submessage: t(
+                  'Every loan was repaid on time',
+                  'সব ঋণ সময়মতো পরিশোধ হয়েছে',
+                ),
               ),
             ],
           )
@@ -143,8 +153,13 @@ class HomeScreen extends StatelessWidget {
             ListTile(
               leading: const TintedIconSquare(
                   icon: Icons.menu_book_outlined, size: 44),
-              title: const Text('আমাদের মূলনীতি'),
-              subtitle: const Text('ঋণ প্রদান ও গ্রহণের নিয়মাবলী'),
+              title: Text(t('Our Principles', 'আমাদের মূলনীতি')),
+              subtitle: Text(
+                t(
+                  'Rules for giving and taking loans',
+                  'ঋণ প্রদান ও গ্রহণের নিয়মাবলী',
+                ),
+              ),
               trailing: const Icon(Icons.chevron_right),
               onTap: onOpenPrinciples,
             ),

@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use // material.dart is deprecated in the CI Flutter version; the suggested replacement package is not a dependency, and the import still works.
 import 'package:flutter/material.dart';
 
+import '../i18n.dart';
 import '../theme.dart';
 import '../widgets/qard_components.dart';
 
@@ -32,25 +33,43 @@ class OnboardingScreen extends StatelessWidget {
               const SizedBox(width: QardSpacing.item),
               Expanded(
                 child: Text(
-                  'কর্যে হাসানায় স্বাগতম',
+                  t('Welcome to Qard Hasanah', 'কর্যে হাসানায় স্বাগতম'),
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
             ],
           ),
           const SizedBox(height: QardSpacing.item),
-          _point(context, Icons.edit_note_outlined,
-              'ঋণ লিখে রাখুন — পরিমাণ, তারিখ, ওয়াদা'),
-          _point(context, Icons.credit_card_outlined,
-              'বকেয়া ও কার্ড এক নজরে দেখুন'),
-          _point(context, Icons.sync_outlined,
-              'ওয়ার্কস্পেসে যোগ দিলে সব ডিভাইসে লাইভ সিঙ্ক'),
+          _point(
+            context,
+            Icons.edit_note_outlined,
+            t(
+              'Write loans down — amount, date, promise',
+              'ঋণ লিখে রাখুন — পরিমাণ, তারিখ, ওয়াদা',
+            ),
+          ),
+          _point(
+            context,
+            Icons.credit_card_outlined,
+            t(
+              'See overdue loans and cards at a glance',
+              'বকেয়া ও কার্ড এক নজরে দেখুন',
+            ),
+          ),
+          _point(
+            context,
+            Icons.sync_outlined,
+            t(
+              'Join a workspace to sync live across devices',
+              'ওয়ার্কস্পেসে যোগ দিলে সব ডিভাইসে লাইভ সিঙ্ক',
+            ),
+          ),
           const SizedBox(height: QardSpacing.item),
           Align(
             alignment: Alignment.centerRight,
             child: FilledButton(
               onPressed: onDismiss,
-              child: const Text('শুরু করুন'),
+              child: Text(t('Get started', 'শুরু করুন')),
             ),
           ),
         ],

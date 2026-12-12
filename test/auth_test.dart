@@ -30,12 +30,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Google দিয়ে সাইন ইন করুন'), findsOneWidget);
-    expect(find.text('সাইন ইন করুন'), findsOneWidget);
+    expect(find.text('Sign in with Google'), findsOneWidget);
+    expect(find.text('Sign in'), findsOneWidget);
     // No borrower data, no nav.
     expect(find.text('তানভীর রবিন'), findsNothing);
-    expect(find.text('হোম'), findsNothing);
-    expect(find.byTooltip('যোগ করুন'), findsNothing);
+    expect(find.text('Home'), findsNothing);
+    expect(find.byTooltip('Add'), findsNothing);
   });
 
   testWidgets('signing in with no workspace shows the setup choices', (
@@ -49,9 +49,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('নিজের জন্য ব্যবহার করুন'), findsOneWidget);
-    expect(find.text('দল তৈরি করুন'), findsWidgets);
-    expect(find.text('দলে যোগ দিন'), findsWidgets);
+    expect(find.text('Use it for yourself'), findsOneWidget);
+    expect(find.text('Create a group'), findsWidgets);
+    expect(find.text('Join a group'), findsWidgets);
   });
 
   testWidgets('personal space starts fresh and empty (no seed data)', (
@@ -65,9 +65,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('আমার হিসাব শুরু করুন'));
+    await tester.tap(find.text('Start my account'));
     await tester.pumpAndSettle();
-    expect(find.text('হোম'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
     // Fresh = empty: none of the sample borrowers.
     await tester.tap(find.byIcon(Icons.people_outlined));
     await tester.pumpAndSettle();
@@ -95,9 +95,9 @@ void main() {
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, sample);
-    await tester.scrollUntilVisible(find.text('আমার হিসাব শুরু করুন'), -200,
+    await tester.scrollUntilVisible(find.text('Start my account'), -200,
         scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.text('আমার হিসাব শুরু করুন'));
+    await tester.tap(find.text('Start my account'));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.people_outlined));
     await tester.pumpAndSettle();
@@ -113,12 +113,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('যোগ দিন'), 200,
+    await tester.scrollUntilVisible(find.text('Join'), 200,
         scrollable: find.byType(Scrollable).first);
-    await tester.enterText(find.widgetWithText(TextField, 'চাবি'), 'ZZZZZZ');
-    await tester.tap(find.text('যোগ দিন'));
+    await tester.enterText(find.widgetWithText(TextField, 'Key'), 'ZZZZZZ');
+    await tester.tap(find.text('Join'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('পাওয়া যায়নি'), findsOneWidget);
+    expect(find.textContaining('No group found'), findsOneWidget);
   });
 
   test('person private split: public doc carries no private fields', () {
@@ -213,6 +213,8 @@ void main() {
     expect(rules, contains('allow delete: if isAdmin(workspaceId)'));
     expect(rules, contains('match /users/{uid}'));
     expect(rules, contains('match /inviteKeys/{key}'));
+    // Round 3: online backups are admin-only (private data inside).
+    expect(rules, contains('match /backups/{backupId}'));
     // No open rules left from the pre-auth era.
     expect(rules.contains('allow read, create, update: if true'), isFalse);
     expect(rules.contains('allow read: if true'), isFalse);

@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import '../principles_content.dart';
+
 /// One workspace member, keyed by Firebase UID in [Workspace.members].
 class WorkspaceMember {
   const WorkspaceMember({
@@ -58,6 +60,7 @@ class Workspace {
     required this.adminUid,
     required this.members,
     required this.createdAt,
+    this.principles,
   });
 
   final String id;
@@ -69,6 +72,16 @@ class Workspace {
   final String adminUid;
   final Map<String, WorkspaceMember> members;
   final int createdAt;
+
+  /// Admin-edited principles override (Round 3). Null = the bundled
+  /// default text is shown. Stored on the workspace doc as a list
+  /// of {titleEn, titleBn, bodyEn, bodyBn}; absent in older docs.
+  final List<PrincipleSection>? principles;
+
+  List<PrincipleSection> get effectivePrinciples =>
+      (principles == null || principles!.isEmpty)
+      ? defaultPrinciples
+      : principles!;
 
   bool get isPersonal => kind == 'personal';
   bool isAdmin(String uid) => uid == adminUid;
@@ -95,13 +108,24 @@ class Workspace {
     }
     return Workspace(
       id: j['id'] as String? ?? '',
-      name: j['name'] as String? ?? 'কর্যে হাসানা',
+      name: j['name'] as String? ?? 'Qard Hasanah',
       kind: j['kind'] as String? ?? 'group',
       inviteKey: j['inviteKey'] as String? ?? '',
       adminUid: j['adminUid'] as String? ?? '',
       members: members,
       createdAt: j['createdAt'] as int? ?? 0,
+      principles: _principlesFromJson(j['principles']),
     );
+  }
+
+  static List<PrincipleSection>? _principlesFromJson(Object? raw) {
+    if (raw is! List) return null;
+    final sections = raw
+        .whereType<Map>()
+        .map((e) => PrincipleSection.fromJson(e.cast<String, dynamic>()))
+        .where((s) => s.titleEn.isNotEmpty || s.titleBn.isNotEmpty)
+        .toList();
+    return sections.isEmpty ? null : sections;
   }
 
   Map<String, dynamic> toJson() => {
@@ -113,18 +137,25 @@ class Workspace {
     'members': {for (final e in members.entries) e.key: e.value.toJson()},
     'memberUids': memberUids,
     'createdAt': createdAt,
+    if (principles != null)
+      'principles': principles!.map((s) => s.toJson()).toList(),
   };
 
-  Workspace copyWith({String? name, Map<String, WorkspaceMember>? members}) =>
-      Workspace(
-        id: id,
-        name: name ?? this.name,
-        kind: kind,
-        inviteKey: inviteKey,
-        adminUid: adminUid,
-        members: members ?? this.members,
-        createdAt: createdAt,
-      );
+  Workspace copyWith({
+    String? name,
+    String? inviteKey,
+    Map<String, WorkspaceMember>? members,
+    List<PrincipleSection>? principles,
+  }) => Workspace(
+    id: id,
+    name: name ?? this.name,
+    kind: kind,
+    inviteKey: inviteKey ?? this.inviteKey,
+    adminUid: adminUid,
+    members: members ?? this.members,
+    createdAt: createdAt,
+    principles: principles ?? this.principles,
+  );
 }
 
 /// Allowed key characters: A–Z and 0–9, excluding 0/O/1/I so a key read

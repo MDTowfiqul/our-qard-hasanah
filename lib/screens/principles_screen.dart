@@ -1,71 +1,47 @@
 // ignore_for_file: deprecated_member_use // material.dart is deprecated in the CI Flutter version; the suggested replacement package is not a dependency, and the import still works.
 import 'package:flutter/material.dart';
 
+import '../i18n.dart';
+import '../principles_content.dart';
 import '../theme.dart';
 import '../widgets/qard_components.dart';
 
-// TODO(user): full Bengali body text for the principles was not captured
-// from Notion. Paste the full text here; the app shows the headings +
-// short summaries below until then.
-const String principlesBodyText = '';
+/// Our Principles (আমাদের মূলনীতি), Round 3: the 8 sections written
+/// in full with Qur'an/hadith references, in the UI language. The
+/// workspace admin may edit the text (stored per workspace); members
+/// read only. The member list is the workspace's real members.
+class PrinciplesScreen extends StatefulWidget {
+  const PrinciplesScreen({
+    super.key,
+    required this.sections,
+    required this.memberNames,
+    this.isAdmin = false,
+    this.onSave,
+  });
 
-/// আমাদের মূলনীতি: the 8 sections from Notion, each with its heading
-/// and a short summary. Full body text to be supplied by the user —
-/// see [principlesBodyText] above. No body text is invented here.
-class PrinciplesScreen extends StatelessWidget {
-  const PrinciplesScreen({super.key});
+  final List<PrincipleSection> sections;
+  final List<String> memberNames;
+  final bool isAdmin;
 
-  static const _sections = [
-    (
-      '১. আমাদের উদ্দেশ্য',
-      'প্রয়োজনে সদস্যদের সাহায্য করা — সুদ ছাড়া, একমাত্র আল্লাহর সন্তুষ্টির জন্য।',
-    ),
-    (
-      '২. মূলনীতিসমূহ: ঋণ প্রদান ও গ্রহণের নিয়মাবলী',
-      'ঋণ দেওয়া ও নেওয়ার সাধারণ নিয়মাবলী।',
-    ),
-    (
-      '৩. ঋণদান নীতি',
-      'ঋণ দেওয়ার আগে ঋণগ্রহীতার প্রয়োজন ও উদ্দেশ্য যাচাই করুন; একটি ঋণ চলমান থাকতে অন্য সদস্যের কাছ থেকে নতুন ঋণ নেওয়া যাবে না; কোনো সুদ বা অতিরিক্ত টাকা নয়।',
-    ),
-    (
-      '৪. পরিচালনা নীতি',
-      'সংগঠন পরিচালনার নিয়মাবলী।',
-    ),
-    (
-      '৫. ঋণ প্রদানকারী/দাতা নীতি',
-      'ঋণদাতার দায়িত্ব ও নিয়মাবলী।',
-    ),
-    (
-      '৬. ঋণ গ্রহণকারী নীতি',
-      'ঋণ নেওয়ার আগে সদস্যদের সাথে আলোচনা করুন; ওয়াদা করা সময়ের মধ্যে পরিশোধ করুন; সময়মতো পরিশোধ করতে না পারলে সদস্যদের জানান।',
-    ),
-    (
-      '৭. সাক্ষী নীতি',
-      'সাক্ষীকে উপস্থিত / অবগত থাকতে হবে।',
-    ),
-    (
-      '৮. হিসাব রক্ষণ ও সংরক্ষণ নীতি',
-      'হিসাব রাখা ও সংরক্ষণের নিয়মাবলী।',
-    ),
-  ];
+  /// Admin only: persist an edited principles list.
+  final Future<void> Function(List<PrincipleSection>)? onSave;
 
-  static const _members = [
-    'মোঃ তৌফিকুল ইসলাম',
-    'তামিম',
-    'মোঃ জাহিদুল ইসলাম',
-    'আশরাফুল ইসলাম নাদিম',
-  ];
+  @override
+  State<PrinciplesScreen> createState() => _PrinciplesScreenState();
+}
+
+class _PrinciplesScreenState extends State<PrinciplesScreen> {
+  late List<PrincipleSection> _sections = widget.sections;
 
   @override
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
-        const QardSectionHeader('আমাদের সদস্যবৃন্দ'),
+        QardSectionHeader(t('Our members', 'আমাদের সদস্যবৃন্দ')),
         QardLedger(
           children: [
-            for (final member in _members)
+            for (final member in widget.memberNames)
               ListTile(
                 leading: PersonAvatar(member),
                 title: Text(member),
@@ -73,8 +49,38 @@ class PrinciplesScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: QardSpacing.section),
-        const QardSectionHeader('নীতিমালা'),
-        for (final (heading, summary) in _sections)
+        Row(
+          children: [
+            Expanded(
+              child: QardSectionHeader(t('Principles', 'নীতিমালা')),
+            ),
+            if (widget.isAdmin && widget.onSave != null)
+              TextButton.icon(
+                onPressed: () async {
+                  final edited =
+                      await Navigator.of(context).push<List<PrincipleSection>>(
+                        MaterialPageRoute(
+                          builder: (_) => Scaffold(
+                            appBar: AppBar(
+                              title: Text(
+                                t('Edit principles', 'নীতিমালা সম্পাদনা'),
+                              ),
+                            ),
+                            body: PrinciplesEditScreen(sections: _sections),
+                          ),
+                        ),
+                      );
+                  if (edited != null) {
+                    await widget.onSave!(edited);
+                    if (mounted) setState(() => _sections = edited);
+                  }
+                },
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: Text(t('Edit', 'সম্পাদনা')),
+              ),
+          ],
+        ),
+        for (final section in _sections)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Card(
@@ -83,10 +89,18 @@ class PrinciplesScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(heading,
-                        style: Theme.of(context).textTheme.titleMedium),
-                    const SizedBox(height: 4),
-                    Text(summary),
+                    Text(
+                      isBn ? section.titleBn : section.titleEn,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 6),
+                    for (final para in (isBn
+                            ? section.bodyBn
+                            : section.bodyEn)
+                        .split('\n\n')) ...[
+                      Text(para),
+                      const SizedBox(height: 8),
+                    ],
                   ],
                 ),
               ),
@@ -94,13 +108,142 @@ class PrinciplesScreen extends StatelessWidget {
           ),
         const SizedBox(height: QardSpacing.item),
         Text(
-          'নিয়ম সবার জন্য প্রযোজ্য; লঙ্ঘন হলে সদস্যদের সম্মিলিত সিদ্ধান্তে ব্যবস্থা নেওয়া হবে।',
+          t(
+            'These rules apply to everyone; violations are handled by '
+                'the members\' collective decision.',
+            'নিয়ম সবার জন্য প্রযোজ্য; লঙ্ঘন হলে সদস্যদের সম্মিলিত সিদ্ধান্তে ব্যবস্থা নেওয়া হবে।',
+          ),
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context)
-                    .colorScheme
-                    .onSurface
-                    .withAlpha(153),
+            color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Admin editor for the principles text: every section's title and
+/// body in both languages. Returns the edited list on save.
+class PrinciplesEditScreen extends StatefulWidget {
+  const PrinciplesEditScreen({super.key, required this.sections});
+
+  final List<PrincipleSection> sections;
+
+  @override
+  State<PrinciplesEditScreen> createState() => _PrinciplesEditScreenState();
+}
+
+class _PrinciplesEditScreenState extends State<PrinciplesEditScreen> {
+  late final List<
+    ({
+      TextEditingController titleEn,
+      TextEditingController titleBn,
+      TextEditingController bodyEn,
+      TextEditingController bodyBn,
+    })
+  >
+  _controllers = [
+    for (final s in widget.sections)
+      (
+        titleEn: TextEditingController(text: s.titleEn),
+        titleBn: TextEditingController(text: s.titleBn),
+        bodyEn: TextEditingController(text: s.bodyEn),
+        bodyBn: TextEditingController(text: s.bodyBn),
+      ),
+  ];
+
+  @override
+  void dispose() {
+    for (final c in _controllers) {
+      c.titleEn.dispose();
+      c.titleBn.dispose();
+      c.bodyEn.dispose();
+      c.bodyBn.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      children: [
+        Text(
+          t(
+            'Edit the principles for this group. Both languages are '
+                'shown to members according to their language setting.',
+            'এই দলের নীতিমালা সম্পাদনা করুন। সদস্যরা তাদের ভাষা সেটিং অনুযায়ী দুটি ভাষার যেকোনো একটি দেখবেন।',
+          ),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
+          ),
+        ),
+        const SizedBox(height: QardSpacing.section),
+        for (var i = 0; i < _controllers.length; i++) ...[
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    t('Section ${i + 1}', 'অনুচ্ছেদ ${i + 1}'),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _controllers[i].titleEn,
+                    decoration: InputDecoration(
+                      labelText: t('Title (English)', 'শিরোনাম (ইংরেজি)'),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _controllers[i].bodyEn,
+                    maxLines: 8,
+                    decoration: InputDecoration(
+                      labelText: t('Text (English)', 'লেখা (ইংরেজি)'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _controllers[i].titleBn,
+                    decoration: InputDecoration(
+                      labelText: t('Title (Bengali)', 'শিরোনাম (বাংলা)'),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _controllers[i].bodyBn,
+                    maxLines: 8,
+                    decoration: InputDecoration(
+                      labelText: t('Text (Bengali)', 'লেখা (বাংলা)'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ],
               ),
+            ),
+          ),
+          const SizedBox(height: QardSpacing.item),
+        ],
+        FilledButton(
+          onPressed: () {
+            Navigator.pop(context, [
+              for (final c in _controllers)
+                PrincipleSection(
+                  titleEn: c.titleEn.text.trim(),
+                  titleBn: c.titleBn.text.trim(),
+                  bodyEn: c.bodyEn.text.trim(),
+                  bodyBn: c.bodyBn.text.trim(),
+                ),
+            ]);
+          },
+          style: FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+          ),
+          child: Text(t('Save principles', 'নীতিমালা সংরক্ষণ করুন')),
         ),
       ],
     );

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../cards.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/qard_components.dart';
@@ -52,7 +53,7 @@ class BorrowerDetailScreen extends StatelessWidget {
           if (onSavePerson != null)
             IconButton(
               icon: const Icon(Icons.edit_outlined),
-              tooltip: 'সম্পাদনা',
+              tooltip: t('Edit', 'সম্পাদনা'),
               onPressed: () async {
                 final saved = await showBorrowerDialog(
                   context,
@@ -80,7 +81,7 @@ class BorrowerDetailScreen extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     Text(
-                      '${person.ordinalLabel}  •  অবস্থা: ${person.status}',
+                      '${person.ordinalLabel}  •  ${t('Status', 'অবস্থা')}: ${statusLabel(person.status)}',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Theme.of(context).colorScheme.onSurface
                             .withAlpha(153),
@@ -111,8 +112,14 @@ class BorrowerDetailScreen extends StatelessWidget {
               ),
               child: Text(
                 cards.red > 0
-                    ? 'লাল কার্ড: ${cards.red} — ঋণ দেওয়া বন্ধ'
-                    : 'হলুদ কার্ড: ${cards.yellow} — বড় ঋণ বন্ধ',
+                    ? t(
+                        'Red card: ${cards.red} — lending stopped',
+                        'লাল কার্ড: ${cards.red} — ঋণ দেওয়া বন্ধ',
+                      )
+                    : t(
+                        'Yellow card: ${cards.yellow} — large loans stopped',
+                        'হলুদ কার্ড: ${cards.yellow} — বড় ঋণ বন্ধ',
+                      ),
                 style: Theme.of(context).textTheme.bodyMedium
                     ?.copyWith(fontWeight: FontWeight.w700),
               ),
@@ -125,32 +132,47 @@ class BorrowerDetailScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ProfileRow(label: 'ঋণ গ্রহণকারী', value: person.ordinalLabel),
-                  ProfileRow(label: 'নাম', value: person.name),
-                  ProfileRow(label: 'অবস্থা', value: person.status),
-                  ProfileRow(label: 'খরচের খাত', value: person.expenseCategory),
+                  ProfileRow(
+                    label: t('Borrower', 'ঋণ গ্রহণকারী'),
+                    value: person.ordinalLabel,
+                  ),
+                  ProfileRow(label: t('Name', 'নাম'), value: person.name),
+                  ProfileRow(
+                    label: t('Status', 'অবস্থা'),
+                    value: statusLabel(person.status),
+                  ),
+                  ProfileRow(
+                    label: t('Expense category', 'খরচের খাত'),
+                    value: person.expenseCategory,
+                  ),
                   if (isAdmin) ...[
-                    ProfileRow(label: 'মোবাইল নম্বর', value: person.phone),
                     ProfileRow(
-                      label: 'পিতা/স্বামীর নাম',
+                      label: t('Mobile number', 'মোবাইল নম্বর'),
+                      value: person.phone,
+                    ),
+                    ProfileRow(
+                      label: t('Father / husband name', 'পিতা/স্বামীর নাম'),
                       value: person.fatherOrHusbandName,
                     ),
-                    ProfileRow(label: 'সাক্ষীর নাম', value: person.witnessName),
                     ProfileRow(
-                      label: 'সাক্ষীর মোবাইল নম্বর',
+                      label: t('Witness name', 'সাক্ষীর নাম'),
+                      value: person.witnessName,
+                    ),
+                    ProfileRow(
+                      label: t('Witness mobile', 'সাক্ষীর মোবাইল নম্বর'),
                       value: person.witnessPhone,
                     ),
                     ProfileRow(
-                      label: 'বর্তমান ঠিকানা',
+                      label: t('Present address', 'বর্তমান ঠিকানা'),
                       value: person.presentAddress,
                     ),
                     ProfileRow(
-                      label: 'স্থায়ী ঠিকানা',
+                      label: t('Permanent address', 'স্থায়ী ঠিকানা'),
                       value: person.permanentAddress,
                     ),
                   ],
                   ProfileRow(
-                    label: 'মোট ঋণের আদান প্রদান',
+                    label: t('Total loan transactions', 'মোট ঋণের আদান প্রদান'),
                     value: person.totalTaka == null
                         ? '—'
                         : formatTaka(person.totalTaka!),
@@ -164,17 +186,20 @@ class BorrowerDetailScreen extends StatelessWidget {
           if (mismatch != null) ...[
             const SizedBox(height: QardSpacing.item),
             MismatchBanner(
-              text:
-                  'মোট মিলছে না: সংরক্ষিত '
-                  '${formatTaka(person.totalTaka!)}, '
-                  'ঋণের যোগফল ${formatTaka(loanSum)}',
+              text: t(
+                'Total mismatch: recorded ${formatTaka(person.totalTaka!)}, '
+                    'sum of loans ${formatTaka(loanSum)}',
+                'মোট মিলছে না: সংরক্ষিত '
+                    '${formatTaka(person.totalTaka!)}, '
+                    'ঋণের যোগফল ${formatTaka(loanSum)}',
+              ),
             ),
           ],
           const SizedBox(height: QardSpacing.section),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const QardSectionHeader('ঋণ ইতিহাস'),
+              QardSectionHeader(t('Loan history', 'ঋণ ইতিহাস')),
               FilledButton.icon(
                 onPressed: () async {
                   final saved = await showLoanDialog(
@@ -186,18 +211,18 @@ class BorrowerDetailScreen extends StatelessWidget {
                   if (saved != null) onSaveLoan(saved);
                 },
                 icon: const Icon(Icons.add, size: 18),
-                label: const Text('যোগ করুন'),
+                label: Text(t('Add', 'যোগ করুন')),
               ),
             ],
           ),
           const SizedBox(height: QardSpacing.tight),
           if (myLoans.isEmpty)
-            const QardLedger(
+            QardLedger(
               children: [
                 QardEmptyState(
                   icon: Icons.receipt_long_outlined,
-                  message: 'কোনো ঋণ নেই',
-                  submessage: 'প্রথম ঋণটি যোগ করুন',
+                  message: t('No loans yet', 'কোনো ঋণ নেই'),
+                  submessage: t('Add the first loan', 'প্রথম ঋণটি যোগ করুন'),
                 ),
               ],
             )
@@ -227,10 +252,10 @@ class BorrowerDetailScreen extends StatelessWidget {
         ? QardColors.emerald
         : (overdue ? QardColors.danger : QardColors.warning);
     final lines = <String>[
-      'ঋণ গ্রহণের তারিখ: ${loan.date}',
-      'ঋণ পরিশোধের ওয়াদা বন্ধ তারিখ: ${loan.promisedDate ?? '—'}',
-      'ঋণ পরিশোধের তারিখ: ${loan.actualRepaymentDate ?? '—'}',
-      if (loan.note.isNotEmpty) 'মন্তব্য: ${loan.note}',
+      '${t('Date taken', 'ঋণ গ্রহণের তারিখ')}: ${loan.date}',
+      '${t('Promised repayment date', 'ঋণ পরিশোধের ওয়াদা তারিখ')}: ${loan.promisedDate ?? '—'}',
+      '${t('Repayment date', 'ঋণ পরিশোধের তারিখ')}: ${loan.actualRepaymentDate ?? '—'}',
+      if (loan.note.isNotEmpty) '${t('Note', 'মন্তব্য')}: ${loan.note}',
     ];
     return ListTile(
       leading: TintedIconSquare(

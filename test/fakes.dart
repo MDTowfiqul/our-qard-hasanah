@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:qard_hasanah/auth/auth_service.dart';
+import 'package:qard_hasanah/principles_content.dart';
+import 'package:qard_hasanah/sync/backup_service.dart';
 import 'package:qard_hasanah/sync/workspace.dart';
 import 'package:qard_hasanah/sync/workspace_service.dart';
 
@@ -175,6 +177,46 @@ class FakeWorkspaceService implements WorkspaceService {
       removeMember(workspaceId: workspaceId, memberUid: uid);
 
   @override
+  Future<void> renameWorkspace({
+    required String workspaceId,
+    required String name,
+  }) async {
+    for (var i = 0; i < workspaces.length; i++) {
+      if (workspaces[i].id == workspaceId) {
+        workspaces[i] = workspaces[i].copyWith(name: name);
+      }
+    }
+  }
+
+  @override
+  Future<String> regenerateInviteKey({required Workspace workspace}) async {
+    final key = generateAccessKey();
+    for (var i = 0; i < workspaces.length; i++) {
+      if (workspaces[i].id == workspace.id) {
+        workspaces[i] = workspaces[i].copyWith(inviteKey: key);
+      }
+    }
+    return key;
+  }
+
+  @override
+  Future<void> savePrinciples({
+    required String workspaceId,
+    required List<PrincipleSection> principles,
+  }) async {
+    for (var i = 0; i < workspaces.length; i++) {
+      if (workspaces[i].id == workspaceId) {
+        workspaces[i] = workspaces[i].copyWith(principles: principles);
+      }
+    }
+  }
+
+  @override
+  Future<void> deleteWorkspace({required Workspace workspace}) async {
+    workspaces.removeWhere((w) => w.id == workspace.id);
+  }
+
+  @override
   Future<void> updateMemberName({
     required String workspaceId,
     required String uid,
@@ -218,4 +260,48 @@ Workspace testGroupWorkspace({String uid = 'u1', String id = 'w-group'}) {
     },
     createdAt: 1,
   );
+}
+
+
+/// In-memory backups: one list per workspace, newest first.
+class FakeBackupService implements BackupService {
+  final Map<String, List<WorkspaceBackup>> byWorkspace = {};
+  var _counter = 0;
+
+  @override
+  Future<List<WorkspaceBackup>> listBackups(
+    String workspaceId, {
+    required bool isAdmin,
+  }) async => List.of(byWorkspace[workspaceId] ?? const []);
+
+  @override
+  Future<WorkspaceBackup> createBackup(
+    String workspaceId, {
+    required bool isAdmin,
+    required String uid,
+    required String name,
+    required String label,
+    required String data,
+  }) async {
+    final backup = WorkspaceBackup(
+      id: 'b-${_counter++}',
+      createdAt: DateTime.now().millisecondsSinceEpoch + _counter,
+      createdByUid: uid,
+      createdByName: name,
+      label: label,
+      data: data,
+      onDevice: false,
+    );
+    byWorkspace.putIfAbsent(workspaceId, () => []).insert(0, backup);
+    return backup;
+  }
+
+  @override
+  Future<void> deleteBackup(
+    String workspaceId,
+    WorkspaceBackup backup, {
+    required bool isAdmin,
+  }) async {
+    byWorkspace[workspaceId]?.removeWhere((b) => b.id == backup.id);
+  }
 }
