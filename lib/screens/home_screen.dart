@@ -3,96 +3,120 @@ import 'package:flutter/material.dart';
 
 import '../cards.dart';
 import '../models.dart';
+import '../stats.dart';
 import '../theme.dart';
 import '../widgets/qard_components.dart';
 
-/// Home: hero outstanding total, summary tiles, overdue list, and a
-/// link to the principles. Totals here are display sums of loans,
-/// labelled as such — they are not the stored per-person totals.
+/// Home (HisabBoi dashboard): greeting + name in bold serif, a 2×2
+/// stat-card grid, an emerald overview card, then the overdue list
+/// and the principles link. Totals are display sums of loans —
+/// মোট পরিশোধ is computed from repaid borrow-loans, never hardcoded.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
     required this.persons,
     required this.loans,
     required this.onOpenPerson,
+    this.memberName = 'Towfiqul',
     this.onOpenPrinciples,
   });
 
   final List<Person> persons;
   final List<Loan> loans;
   final void Function(Person) onOpenPerson;
+  final String memberName;
   final VoidCallback? onOpenPrinciples;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final today = DateTime.now();
-    var givenOut = 0;
-    var toGetBack = 0;
-    var repaid = 0;
-    var yellow = 0;
-    var red = 0;
-    for (final loan in loans) {
-      if (loan.kind == 'lend') givenOut += loan.amountTaka;
-      if (loan.kind == 'borrow') {
-        if (loan.isRepaid) {
-          repaid += loan.amountTaka;
-        } else {
-          toGetBack += loan.amountTaka;
-        }
-      }
-    }
-    final overdue = <Person>[];
-    for (final person in persons.where((p) => p.isBorrower)) {
-      final cards = CardCalculator.cardsFor(person.id, loans, today);
-      yellow += cards.yellow;
-      red += cards.red;
-      if (cards.yellow > 0 || cards.red > 0) overdue.add(person);
-    }
+    final stats = homeStats(persons, loans, today);
+    final overdue = <Person>[
+      for (final person in persons.where((p) => p.isBorrower))
+        if (CardCalculator.cardsFor(person.id, loans, today).red > 0 ||
+            CardCalculator.cardsFor(person.id, loans, today).yellow > 0)
+          person,
+    ];
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        QardHeroCard(
-          label: 'মোট পাওনা',
-          value: formatTaka(toGetBack),
+        Text(
+          greetingFor(today),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurface.withAlpha(166),
+                fontSize: 14,
+              ),
+        ),
+        Text(
+          memberName,
+          style: Theme.of(context)
+              .textTheme
+              .headlineSmall
+              ?.copyWith(fontSize: 28),
+        ),
+        const SizedBox(height: QardSpacing.item),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: QardStatCard(
+                label: 'মোট প্রদান',
+                value: formatTaka(stats.givenOut),
+                icon: Icons.north_east,
+                caption: 'সদস্যদের দেওয়া ঋণ',
+              ),
+            ),
+            const SizedBox(width: QardSpacing.item),
+            Expanded(
+              child: QardStatCard(
+                label: 'মোট পরিশোধ',
+                value: formatTaka(stats.repaid),
+                icon: Icons.undo,
+                caption: 'ফেরত পাওয়া টাকা',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: QardSpacing.item),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: QardStatCard(
+                label: 'বাকি আছে',
+                value: formatTaka(stats.outstanding),
+                icon: Icons.account_balance_wallet_outlined,
+                caption: 'এখনো পাওনা',
+                color: stats.outstanding > 0 ? QardColors.warning : null,
+              ),
+            ),
+            const SizedBox(width: QardSpacing.item),
+            Expanded(
+              child: QardStatCard(
+                label: 'মেয়াদ পেরিয়েছে',
+                value: '${stats.overduePeople} জন',
+                icon: Icons.schedule,
+                caption:
+                    'হলুদ ${stats.yellowCards}  •  লাল ${stats.redCards}',
+                color: stats.redCards > 0
+                    ? QardColors.cardRed
+                    : (stats.yellowCards > 0
+                        ? QardColors.cardYellow
+                        : null),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: QardSpacing.item),
+        QardOverviewCard(
+          label: 'সারসংক্ষেপ — মোট পাওনা',
+          value: formatTaka(stats.outstanding),
           sublabel: overdue.isEmpty
               ? 'কোনো বকেয়া ঋণ নেই'
-              : '${overdue.length} জনের বকেয়া আছে',
-          icon: Icons.account_balance_wallet_outlined,
-        ),
-        const SizedBox(height: QardSpacing.item),
-        Row(
-          children: [
-            Expanded(
-              child: QardStatTile(label: 'মোট প্রদান', value: formatTaka(givenOut)),
-            ),
-            const SizedBox(width: QardSpacing.item),
-            Expanded(
-              child: QardStatTile(label: 'মোট পরিশোধ', value: formatTaka(repaid)),
-            ),
-          ],
-        ),
-        const SizedBox(height: QardSpacing.item),
-        Row(
-          children: [
-            Expanded(
-              child: QardStatTile(
-                label: 'বকেয়া',
-                value: '${overdue.length} জন',
-                color: overdue.isEmpty ? null : QardColors.warning,
-              ),
-            ),
-            const SizedBox(width: QardSpacing.item),
-            Expanded(
-              child: QardStatTile(
-                label: 'কার্ড',
-                value: 'হলুদ $yellow  •  লাল $red',
-                color: red > 0
-                    ? QardColors.cardRed
-                    : (yellow > 0 ? QardColors.cardYellow : null),
-              ),
-            ),
-          ],
+              : '${overdue.length} জনের বকেয়া আছে  •  '
+                  'হলুদ কার্ড ${stats.yellowCards}, লাল কার্ড ${stats.redCards}',
         ),
         const SizedBox(height: QardSpacing.section),
         const QardSectionHeader('বকেয়া ঋণ'),
@@ -109,14 +133,16 @@ class HomeScreen extends StatelessWidget {
         else
           QardLedger(
             children: [
-              for (final person in overdue) _overdueTile(context, person, today),
+              for (final person in overdue)
+                _overdueTile(context, person, today),
             ],
           ),
         const SizedBox(height: QardSpacing.section),
         QardLedger(
           children: [
             ListTile(
-              leading: const Icon(Icons.menu_book_outlined),
+              leading: const TintedIconSquare(
+                  icon: Icons.menu_book_outlined, size: 44),
               title: const Text('আমাদের মূলনীতি'),
               subtitle: const Text('ঋণ প্রদান ও গ্রহণের নিয়মাবলী'),
               trailing: const Icon(Icons.chevron_right),
@@ -124,7 +150,7 @@ class HomeScreen extends StatelessWidget {
             ),
           ],
         ),
-        // Bottom padding so the floating nav never covers content.
+        // Bottom padding so the nav bar never covers content.
         const SizedBox(height: 96),
       ],
     );
@@ -132,6 +158,10 @@ class HomeScreen extends StatelessWidget {
 
   Widget _overdueTile(BuildContext context, Person person, DateTime today) {
     final cards = CardCalculator.cardsFor(person.id, loans, today);
+    final due = loans
+        .where((l) =>
+            l.personId == person.id && l.kind == 'borrow' && !l.isRepaid)
+        .fold<int>(0, (s, l) => s + l.amountTaka);
     return ListTile(
       leading: PersonAvatar(person.name),
       title: Text(person.name),
@@ -139,7 +169,20 @@ class HomeScreen extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          CardBadges(cards: cards),
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                formatTaka(due),
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: QardColors.danger,
+                    ),
+              ),
+              const SizedBox(height: 2),
+              CardBadges(cards: cards),
+            ],
+          ),
           const SizedBox(width: 4),
           const Icon(Icons.chevron_right),
         ],

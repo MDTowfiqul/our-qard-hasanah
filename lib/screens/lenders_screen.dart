@@ -2,12 +2,14 @@
 import 'package:flutter/material.dart';
 
 import '../models.dart';
+import '../stats.dart';
 import '../theme.dart';
 import '../widgets/qard_components.dart';
 import 'loan_form.dart';
 
-/// Lenders list: the 4 members. No Status filter — Notion lenders
-/// have no Status column.
+/// Lenders list (HisabBoi Transactions layout): serif header, three
+/// summary cards, then ONE white card with divider rows. No Status
+/// filter — Notion lenders have no Status column.
 class LendersScreen extends StatelessWidget {
   const LendersScreen({
     super.key,
@@ -23,38 +25,74 @@ class LendersScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lenders = persons.where((p) => p.isLender).toList(growable: false);
+    final summary = lenderSummary(persons, loans);
     final scheme = Theme.of(context).colorScheme;
-    return ListView.builder(
+    return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-      itemCount: lenders.length,
-      itemBuilder: (context, i) {
-        final person = lenders[i];
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Card(
-            child: ListTile(
-              leading: PersonAvatar(person.name),
-              title: Text(person.name),
-              subtitle: Text(person.ordinalLabel),
-              trailing: Text(
-                person.totalTaka == null
-                    ? '—'
-                    : formatTaka(person.totalTaka!),
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: scheme.onSurface,
-                    ),
+      children: [
+        QardScreenHeader(
+          title: 'ঋণদাতা',
+          subtitle: '${lenders.length} জন পরিচালনা সদস্য',
+        ),
+        const SizedBox(height: QardSpacing.item),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: QardSummaryCard(
+                label: 'মোট প্রদান',
+                value: formatTaka(summary.givenOut),
+                icon: Icons.north_east,
+                color: QardColors.emerald,
               ),
-              onTap: () => onOpenPerson(person),
             ),
-          ),
-        );
-      },
+            const SizedBox(width: QardSpacing.tight),
+            Expanded(
+              child: QardSummaryCard(
+                label: 'সদস্য',
+                value: '${summary.memberCount} জন',
+                icon: Icons.group_outlined,
+              ),
+            ),
+            const SizedBox(width: QardSpacing.tight),
+            Expanded(
+              child: QardSummaryCard(
+                label: 'ঋণ সংখ্যা',
+                value: '${summary.loanCount} বার',
+                icon: Icons.receipt_long_outlined,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: QardSpacing.item),
+        QardLedger(
+          children: [
+            for (final person in lenders)
+              ListTile(
+                leading: PersonAvatar(person.name),
+                title: Text(person.name, overflow: TextOverflow.ellipsis),
+                subtitle: Text(person.ordinalLabel),
+                trailing: Text(
+                  person.totalTaka == null
+                      ? '—'
+                      : formatTaka(person.totalTaka!),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: scheme.onSurface,
+                      ),
+                ),
+                onTap: () => onOpenPerson(person),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }
 
 /// Lender detail: profile + given history (amount + given date only,
 /// per Notion's 3-column lender table — no promised/actual dates).
+/// History rows are HisabBoi transaction rows: tinted icon square,
+/// ordinal title, date line, colored amount on the right.
 class LenderDetailScreen extends StatelessWidget {
   const LenderDetailScreen({
     super.key,
@@ -135,10 +173,7 @@ class LenderDetailScreen extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'ঋণ প্রদান ইতিহাস',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
+              const QardSectionHeader('ঋণ প্রদান ইতিহাস'),
               if (onSaveLoan != null)
                 FilledButton.icon(
                   onPressed: () async {
@@ -151,30 +186,37 @@ class LenderDetailScreen extends StatelessWidget {
                     );
                     if (saved != null) onSaveLoan!(saved);
                   },
-                  icon: const Icon(Icons.add),
-                  label: const Text('ঋণ প্রদান যোগ করুন'),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('যোগ করুন'),
                 ),
             ],
           ),
-          const SizedBox(height: QardSpacing.item),
+          const SizedBox(height: QardSpacing.tight),
           if (given.isEmpty)
-            const QardEmptyState(
-              icon: Icons.volunteer_activism_outlined,
-              message: 'কোনো ঋণ প্রদান নেই',
-              submessage: 'প্রথম প্রদানটি যোগ করুন',
+            const QardLedger(
+              children: [
+                QardEmptyState(
+                  icon: Icons.volunteer_activism_outlined,
+                  message: 'কোনো ঋণ প্রদান নেই',
+                  submessage: 'প্রথম প্রদানটি যোগ করুন',
+                ),
+              ],
             )
           else
             QardLedger(
               children: [
                 for (final loan in given)
                   ListTile(
-                    leading: PersonAvatar(person.name),
+                    leading: const TintedIconSquare(
+                        icon: Icons.north_east, size: 44),
                     title: Text(loan.ordinal),
-                    subtitle: Text(
-                      '${formatTaka(loan.amountTaka)}\n'
-                      'ঋণ প্রদানের তারিখ: ${loan.date}',
+                    subtitle: Text('ঋণ প্রদানের তারিখ: ${loan.date}'),
+                    trailing: Text(
+                      formatTaka(loan.amountTaka),
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            color: QardColors.emerald,
+                          ),
                     ),
-                    isThreeLine: true,
                   ),
               ],
             ),

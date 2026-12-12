@@ -2,12 +2,14 @@
 import 'package:flutter/material.dart';
 
 import '../sync/activity.dart';
+import '../theme.dart';
 import '../widgets/qard_components.dart';
 
 /// Activity feed (Task 23): newest-first list of [ActivityEvent]
 /// lines — who did what, amount in ৳, and when. Events come from the
 /// Firestore activity collection when synced; otherwise from the
-/// local feed (Task 17) or the loan-derived fallback.
+/// local feed (Task 17) or the loan-derived fallback. Rows sit in
+/// one white card (HisabBoi list style).
 class ActivityScreen extends StatelessWidget {
   const ActivityScreen({super.key, required this.events});
 
@@ -29,35 +31,42 @@ class ActivityScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sorted = [...events]..sort((a, b) => b.at.compareTo(a.at));
-    if (sorted.isEmpty) {
-      return const QardEmptyState(
-        icon: Icons.notifications_none_outlined,
-        message: 'এখনো কোনো কার্যকলাপ নেই',
-        submessage: 'ঋণ যোগ বা পরিশোধ করলে এখানে দেখা যাবে',
-      );
-    }
     final scheme = Theme.of(context).colorScheme;
-    return ListView.builder(
+    return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-      itemCount: sorted.length,
-      itemBuilder: (context, i) {
-        final e = sorted[i];
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Card(
-            child: ListTile(
-              leading: PersonAvatar(e.actorName),
-              title: Text(e.describe()),
-              subtitle: Text(_when(e.at)),
-              trailing: Icon(
-                _iconFor(e.action),
-                color: scheme.primary,
-                size: 20,
+      children: [
+        QardScreenHeader(
+          title: 'কার্যকলাপ',
+          subtitle: '${sorted.length}টি আপডেট',
+        ),
+        const SizedBox(height: QardSpacing.item),
+        if (sorted.isEmpty)
+          const QardLedger(
+            children: [
+              QardEmptyState(
+                icon: Icons.notifications_none_outlined,
+                message: 'এখনো কোনো কার্যকলাপ নেই',
+                submessage: 'ঋণ যোগ বা পরিশোধ করলে এখানে দেখা যাবে',
               ),
-            ),
+            ],
+          )
+        else
+          QardLedger(
+            children: [
+              for (final e in sorted)
+                ListTile(
+                  leading: PersonAvatar(e.actorName),
+                  title: Text(e.describe()),
+                  subtitle: Text(_when(e.at)),
+                  trailing: Icon(
+                    _iconFor(e.action),
+                    color: scheme.primary,
+                    size: 20,
+                  ),
+                ),
+            ],
           ),
-        );
-      },
+      ],
     );
   }
 }
