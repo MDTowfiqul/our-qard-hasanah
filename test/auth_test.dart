@@ -201,7 +201,12 @@ void main() {
   });
 
   test('firestore rules require auth and keep private admin-only', () {
-    final rules = File('firestore.rules').readAsStringSync();
+    // CI runs tests from the scaffolded app/ dir, where firestore.rules
+    // sits one level up (repo root); locally it is in the cwd.
+    final rulesFile = File('firestore.rules').existsSync()
+        ? File('firestore.rules')
+        : File('../firestore.rules');
+    final rules = rulesFile.readAsStringSync();
     expect(rules, contains('request.auth != null'));
     expect(rules, contains('match /private/{docId}'));
     expect(rules, contains('allow read, write: if isAdmin(workspaceId)'));
