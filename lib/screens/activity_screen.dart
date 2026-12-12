@@ -16,6 +16,9 @@ class ActivityScreen extends StatelessWidget {
   final List<ActivityEvent> events;
 
   static String _when(DateTime at) {
+    // Events recorded before timestamps existed carry epoch 0 —
+    // show a dash, never 1970-01-01.
+    if (at.millisecondsSinceEpoch <= 0) return '—';
     String two(int n) => n.toString().padLeft(2, '0');
     return '${at.year}-${two(at.month)}-${two(at.day)} ${two(at.hour)}:${two(at.minute)}';
   }
