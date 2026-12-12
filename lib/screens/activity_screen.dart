@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use // material.dart is deprecated in the CI Flutter version; the suggested replacement package is not a dependency, and the import still works.
 import 'package:flutter/material.dart';
 
+import '../i18n.dart';
 import '../sync/activity.dart';
 import '../theme.dart';
 import '../widgets/qard_components.dart';
@@ -39,17 +40,20 @@ class ActivityScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
         QardScreenHeader(
-          title: 'কার্যকলাপ',
-          subtitle: '${sorted.length}টি আপডেট',
+          title: t('Activity', 'কার্যকলাপ'),
+          subtitle: t('${sorted.length} updates', '${sorted.length}টি আপডেট'),
         ),
         const SizedBox(height: QardSpacing.item),
         if (sorted.isEmpty)
-          const QardLedger(
+          QardLedger(
             children: [
               QardEmptyState(
                 icon: Icons.notifications_none_outlined,
-                message: 'এখনো কোনো কার্যকলাপ নেই',
-                submessage: 'ঋণ যোগ বা পরিশোধ করলে এখানে দেখা যাবে',
+                message: t('No activity yet', 'এখনো কোনো কার্যকলাপ নেই'),
+                submessage: t(
+                  'Loans and repayments will appear here',
+                  'ঋণ যোগ বা পরিশোধ করলে এখানে দেখা যাবে',
+                ),
               ),
             ],
           )

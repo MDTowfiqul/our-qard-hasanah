@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use // material.dart is deprecated in the CI Flutter version; the suggested replacement package is not a dependency, and the import still works.
 import 'package:flutter/material.dart';
 
+import '../i18n.dart';
 import '../models.dart';
 import '../seed.dart';
 import '../theme.dart';
@@ -36,17 +37,20 @@ class HistoryScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
         QardScreenHeader(
-          title: 'ইতিহাস',
-          subtitle: '${events.length}টি লেনদেন',
+          title: t('History', 'ইতিহাস'),
+          subtitle: t(
+            '${events.length} transactions',
+            '${events.length}টি লেনদেন',
+          ),
         ),
         const SizedBox(height: QardSpacing.item),
-        const QardSectionHeader('লেনদেনের ইতিহাস'),
+        QardSectionHeader(t('Transaction history', 'লেনদেনের ইতিহাস')),
         if (events.isEmpty)
-          const QardLedger(
+          QardLedger(
             children: [
               QardEmptyState(
                 icon: Icons.history_outlined,
-                message: 'কোনো লেনদেন নেই',
+                message: t('No transactions yet', 'কোনো লেনদেন নেই'),
               ),
             ],
           )
@@ -78,7 +82,7 @@ class HistoryScreen extends StatelessWidget {
             ],
           ),
         const SizedBox(height: QardSpacing.section),
-        const QardSectionHeader('আগের লেনদেন'),
+        QardSectionHeader(t('Earlier transactions', 'আগের লেনদেন')),
         QardLedger(
           children: [
             for (final title in oldTitles)
