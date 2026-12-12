@@ -1,4 +1,6 @@
-// Firestore rules for Qard Hasanah (2026-12-12 auth round).
+// Firestore rules for Qard Hasanah (2026-12-12 auth round;
+// Round 3 adds admin-only online backups — REPUBLISH after the
+// Round 3 build is live).
 //
 // PUBLISH: Firebase Console -> Firestore Database -> Rules -> paste
 // this file -> Publish. The rules file in the repo alone enforces
@@ -15,6 +17,7 @@
 //                                                ADMIN-ONLY private fields
 //   workspaces/{id}/loans/{loanId}
 //   workspaces/{id}/activity/{eventId}
+//   workspaces/{id}/backups/{backupId}           ADMIN-ONLY snapshots
 //   workspaces/{id}/members/{uid}                FCM targets
 //
 // Guarantees:
@@ -163,6 +166,19 @@ service cloud.firestore {
         allow create, update: if isMember(workspaceId)
           && request.resource.data.actorName is string
           && request.resource.data.action is string;
+        allow delete: if isAdmin(workspaceId);
+      }
+
+      // Online backup snapshots (Round 3): the data field is a full
+      // export including private borrower details, so backups are
+      // ADMIN ONLY — read, write and delete.
+      match /backups/{backupId} {
+        allow read: if isAdmin(workspaceId);
+        allow create, update: if isAdmin(workspaceId)
+          && request.resource.data.data is string
+          && request.resource.data.data.size() > 0
+          && request.resource.data.createdAt is int
+          && request.resource.data.createdByUid == request.auth.uid;
         allow delete: if isAdmin(workspaceId);
       }
 

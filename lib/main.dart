@@ -2,14 +2,18 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth/auth_service.dart';
 import 'auth/profile.dart';
+import 'i18n.dart';
 import 'models.dart';
+import 'principles_content.dart';
 import 'screens/activity_screen.dart';
 import 'screens/borrower_detail_screen.dart';
 import 'screens/borrowers_screen.dart';
+import 'screens/group_detail_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/lenders_screen.dart';
@@ -22,6 +26,7 @@ import 'screens/settings_screen.dart';
 import 'screens/workspace_setup_screen.dart';
 import 'store.dart';
 import 'sync/activity.dart';
+import 'sync/backup_service.dart';
 import 'sync/sync_service.dart';
 import 'sync/workspace.dart';
 import 'sync/workspace_service.dart';
@@ -33,6 +38,7 @@ void main() async {
   // Never throws: if Firebase is unavailable the app shows a
   // connection message instead of data (login needs Firebase).
   await SyncService.init();
+  await loadLanguage();
   runApp(const QardHasanahApp());
 }
 
@@ -44,11 +50,12 @@ void main() async {
 /// admin-only). Fresh workspaces start empty; existing data arrives
 /// only through backup import or the pre-auth on-device offer.
 class QardHasanahApp extends StatefulWidget {
-  const QardHasanahApp({super.key, this.auth, this.workspaces});
+  const QardHasanahApp({super.key, this.auth, this.workspaces, this.backups});
 
   /// Injectable for tests; defaults to the Firebase services.
   final AuthService? auth;
   final WorkspaceService? workspaces;
+  final BackupService? backups;
 
   @override
   State<QardHasanahApp> createState() => _QardHasanahAppState();
@@ -62,6 +69,8 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
   late final AuthService _auth = widget.auth ?? FirebaseAuthService();
   late final WorkspaceService _workspaceService =
       widget.workspaces ?? FirestoreWorkspaceService();
+  late final BackupService _backups =
+      widget.backups ?? FirestoreBackupService();
 
   ThemeMode _themeMode = ThemeMode.system;
   bool _booting = true;
@@ -84,7 +93,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
       _workspace != null && _user != null && _workspace!.isAdmin(_user!.uid);
 
   String get _actorName =>
-      (_profile?.name.isNotEmpty ?? false) ? _profile!.name : 'আপনি';
+      (_profile?.name.isNotEmpty ?? false) ? _profile!.name : 'You';
 
   @override
   void initState() {
@@ -342,8 +351,25 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
     String personLabel = '',
   }) {
     final store = _store;
-    final ws = _workspace;
     if (store == null) return;
+    _recordActivityOn(
+      store,
+      _workspace,
+      action: action,
+      personId: personId,
+      amountTaka: amountTaka,
+      personLabel: personLabel,
+    );
+  }
+
+  void _recordActivityOn(
+    QardStore store,
+    Workspace? ws, {
+    required String action,
+    required String personId,
+    required int amountTaka,
+    String personLabel = '',
+  }) {
     final event = ActivityEvent(
       id: 'e-$personId-${DateTime.now().millisecondsSinceEpoch}',
       actorName: _actorName,
@@ -440,14 +466,38 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
   }
 
   void _openPrinciples() {
+    final ws = _workspace;
+    if (ws == null) return;
     _navigatorKey.currentState?.push(
       MaterialPageRoute(
         builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('আমাদের মূলনীতি')),
-          body: const PrinciplesScreen(),
+          appBar: AppBar(title: Text(t('Our Principles', 'আমাদের মূলনীতি'))),
+          body: PrinciplesScreen(
+            sections: ws.effectivePrinciples,
+            memberNames: [
+              for (final m in ws.members.values) m.name,
+            ],
+            isAdmin: _isAdmin,
+            onSave: _savePrinciples,
+          ),
         ),
       ),
     );
+  }
+
+  Future<void> _savePrinciples(List<PrincipleSection> sections) async {
+    final ws = _workspace;
+    if (ws == null) return;
+    await _workspaceService.savePrinciples(
+      workspaceId: ws.id,
+      principles: sections,
+    );
+    if (!mounted) return;
+    final updated = ws.copyWith(principles: sections);
+    setState(() {
+      _workspace = updated;
+      _workspaces = [for (final w in _workspaces) w.id == ws.id ? updated : w];
+    });
   }
 
   void _openActivity() {
@@ -456,7 +506,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
     _navigatorKey.currentState?.push(
       MaterialPageRoute(
         builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('কার্যকলাপ')),
+          appBar: AppBar(title: Text(t('Activity', 'কার্যকলাপ'))),
           body: ActivityScreen(events: _activityEvents(store)),
         ),
       ),
@@ -469,14 +519,8 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
     _navigatorKey.currentState?.push(
       MaterialPageRoute(
         builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('আমার প্রোফাইল')),
-          body: ProfileScreen(
-            profile: profile,
-            onSave: _saveProfile,
-            onOpenSettings: _openSettings,
-            onOpenPrinciples: _openPrinciples,
-            onSignOut: _signOut,
-          ),
+          appBar: AppBar(title: Text(t('My profile', 'আমার প্রোফাইল'))),
+          body: ProfileScreen(profile: profile, onSave: _saveProfile),
         ),
       ),
     );
@@ -530,6 +574,17 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
     final store = _store;
     final ws = _workspace;
     if (store == null || ws == null) return;
+    final wantsImport =
+        (importJson != null && importJson.trim().isNotEmpty) || importLegacy;
+    if (wantsImport && (store.persons.isNotEmpty || store.loans.isNotEmpty)) {
+      // Importing over existing data: keep the previous state as a
+      // snapshot first. (Fresh spaces are empty — nothing to save.)
+      await _createBackupFor(
+        ws,
+        label:
+            '${t('Before restore', 'ফিরিয়ে আনার আগে')} — ${stampLabel(DateTime.now())}',
+      );
+    }
     var applied = false;
     if (importJson != null && importJson.trim().isNotEmpty) {
       applied = store.importJson(importJson);
@@ -604,55 +659,152 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
     return true;
   }
 
-  Future<void> _removeMember(String memberUid) async {
-    final ws = _workspace;
-    if (ws == null) return;
+  void _replaceWorkspace(Workspace updated) {
+    if (!mounted) return;
+    setState(() {
+      _workspaces = [
+        for (final w in _workspaces) w.id == updated.id ? updated : w,
+      ];
+      if (_workspace?.id == updated.id) _workspace = updated;
+    });
+  }
+
+  Future<void> _removeMemberFrom(Workspace ws, String memberUid) async {
     await _workspaceService.removeMember(
       workspaceId: ws.id,
       memberUid: memberUid,
     );
-    final updated = ws.copyWith(
-      members: {
-        for (final e in ws.members.entries)
-          if (e.key != memberUid) e.key: e.value,
-      },
+    _replaceWorkspace(
+      ws.copyWith(
+        members: {
+          for (final e in ws.members.entries)
+            if (e.key != memberUid) e.key: e.value,
+        },
+      ),
     );
-    if (!mounted) return;
-    setState(() {
-      _workspace = updated;
-      _workspaces = [for (final w in _workspaces) w.id == ws.id ? updated : w];
-    });
   }
 
-  Future<void> _leaveWorkspace() async {
-    final ws = _workspace;
+  Future<void> _renameGroup(Workspace ws, String name) async {
+    await _workspaceService.renameWorkspace(workspaceId: ws.id, name: name);
+    _replaceWorkspace(ws.copyWith(name: name));
+  }
+
+  Future<String?> _regenerateKey(Workspace ws) async {
+    final key = await _workspaceService.regenerateInviteKey(workspace: ws);
+    _replaceWorkspace(ws.copyWith(inviteKey: key));
+    return key;
+  }
+
+  Future<void> _leaveGroup(Workspace ws) async {
     final user = _user;
-    if (ws == null || user == null) return;
+    if (user == null) return;
     await _workspaceService.leave(workspaceId: ws.id, uid: user.uid);
     if (!mounted) return;
+    final wasCurrent = _workspace?.id == ws.id;
     final remaining = _workspaces.where((w) => w.id != ws.id).toList();
     setState(() {
       _workspaces = remaining;
-      _workspace = null;
-      _store = null;
+      if (wasCurrent) {
+        _workspace = null;
+        _store = null;
+      }
     });
-    _navigatorKey.currentState?.popUntil((route) => route.isFirst);
-    if (remaining.isNotEmpty) await _openWorkspace(remaining.first);
+    if (wasCurrent) {
+      _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+      if (remaining.isNotEmpty) await _openWorkspace(remaining.first);
+    }
   }
 
-  Future<bool> _importBackup(String json) async {
-    final store = _store;
-    final ws = _workspace;
-    if (store == null || ws == null) return false;
+  Future<void> _deleteGroup(Workspace ws) async {
+    await _workspaceService.deleteWorkspace(workspace: ws);
+    if (!mounted) return;
+    final wasCurrent = _workspace?.id == ws.id;
+    final remaining = _workspaces.where((w) => w.id != ws.id).toList();
+    setState(() {
+      _workspaces = remaining;
+      if (wasCurrent) {
+        _workspace = null;
+        _store = null;
+      }
+    });
+    if (wasCurrent) {
+      _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+      if (remaining.isNotEmpty) await _openWorkspace(remaining.first);
+    }
+  }
+
+  // ---- Backups -------------------------------------------------------
+
+  bool _isAdminOf(Workspace ws) => _user != null && ws.isAdmin(_user!.uid);
+
+  /// The store for [ws]: the live one when it is current, otherwise
+  /// the on-device cache (last synced state on this device).
+  Future<QardStore?> _storeFor(Workspace ws) async {
+    if (_workspace?.id == ws.id && _store != null) return _store;
+    return QardStore.load(workspaceId: ws.id);
+  }
+
+  Future<void> _createBackupFor(Workspace ws, {String label = ''}) async {
+    final store = await _storeFor(ws);
+    final user = _user;
+    if (store == null || user == null) return;
+    await _backups.createBackup(
+      ws.id,
+      isAdmin: _isAdminOf(ws),
+      uid: user.uid,
+      name: _actorName,
+      label: label,
+      data: store.exportJson(),
+    );
+    if (_workspace?.id == ws.id) {
+      _recordActivity(action: 'created backup', personId: '', amountTaka: 0);
+      await _refresh();
+    }
+  }
+
+  Future<List<WorkspaceBackup>> _listBackupsFor(Workspace ws) =>
+      _backups.listBackups(ws.id, isAdmin: _isAdminOf(ws));
+
+  Future<bool> _restoreBackupFor(Workspace ws, WorkspaceBackup backup) =>
+      _restoreInto(ws, backup.data);
+
+  Future<void> _deleteBackupFor(Workspace ws, WorkspaceBackup backup) =>
+      _backups.deleteBackup(ws.id, backup, isAdmin: _isAdminOf(ws));
+
+  /// Restore [json] into [ws]. The current state is saved as a
+  /// snapshot first ("Before restore — …") so the previous version
+  /// stays accessible. Admin restore replaces: remote records
+  /// absent from the backup are removed.
+  Future<bool> _restoreInto(Workspace ws, String json) async {
+    final store = await _storeFor(ws);
+    if (store == null) return false;
     final oldPersonIds = store.persons.map((p) => p.id).toSet();
     final oldLoanIds = store.loans.map((l) => l.id).toSet();
+    // Validate first: a bad backup must not trigger a snapshot.
+    final probe = QardStore(
+      persons: [],
+      loans: [],
+      storageKey: QardStore.keyForWorkspace(ws.id),
+    );
+    if (!probe.importJson(json)) return false;
+    await _createBackupFor(
+      ws,
+      label: '${t('Before restore', 'ফিরিয়ে আনার আগে')} — ${stampLabel(DateTime.now())}',
+    );
     if (!store.importJson(json)) return false;
-    _recordActivity(action: 'imported backup', personId: '', amountTaka: 0);
-    await _refresh();
-    await SyncService.pushAll(ws.id, store, includePrivate: _isAdmin);
-    // Admin import replaces: remove remote records the backup does
-    // not contain, so they do not stream back.
-    if (_isAdmin) {
+    _recordActivityOn(
+      store,
+      ws,
+      action: 'restored backup',
+      personId: '',
+      amountTaka: 0,
+    );
+    await store.save();
+    if (_workspace?.id == ws.id && mounted) {
+      setState(() => _store = store);
+    }
+    await SyncService.pushAll(ws.id, store, includePrivate: _isAdminOf(ws));
+    if (_isAdminOf(ws)) {
       final newPersonIds = store.persons.map((p) => p.id).toSet();
       final newLoanIds = store.loans.map((l) => l.id).toSet();
       for (final id in oldLoanIds.difference(newLoanIds)) {
@@ -665,38 +817,174 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
     return true;
   }
 
+  Future<bool> _importBackup(String json) async {
+    final ws = _workspace;
+    if (ws == null) return false;
+    return _restoreInto(ws, json);
+  }
+
   void _openSettings() {
     final store = _store;
     final profile = _profile;
     final ws = _workspace;
-    if (store == null || profile == null || ws == null) return;
+    final user = _user;
+    if (store == null || profile == null || ws == null || user == null) {
+      return;
+    }
     _navigatorKey.currentState?.push(
       MaterialPageRoute(
         builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('সেটিংস')),
+          appBar: AppBar(title: Text(t('Settings', 'সেটিংস'))),
           body: SettingsScreen(
-            onThemeChanged: _setTheme,
-            store: store,
             themeMode: _themeMode,
+            onThemeChanged: _setTheme,
             profile: profile,
-            workspace: ws,
+            onOpenProfile: _openProfile,
             workspaces: _workspaces,
+            currentWorkspace: ws,
+            currentUid: user.uid,
             onSwitchWorkspace: (next) {
               _navigatorKey.currentState?.popUntil((route) => route.isFirst);
               _openWorkspace(next);
             },
+            onOpenGroup: _openGroup,
             onCreatePersonal: () => _createPersonal(null, false),
-            onCreateGroup: (name) => _createGroup(name, null, false),
-            onJoinGroup: _joinGroup,
-            onRemoveMember: _removeMember,
-            onLeaveWorkspace: _leaveWorkspace,
-            onImportBackup: _importBackup,
-            onSignOut: _signOut,
+            onCreateGroup: _showCreateGroupDialog,
+            onJoinGroup: _showJoinGroupDialog,
+            store: store,
+            onRestoreFile: _importBackup,
+            onListBackups: () => _listBackupsFor(ws),
+            onCreateBackup: () => _createBackupFor(ws),
+            onRestoreBackup: (b) => _restoreBackupFor(ws, b),
+            onDeleteBackup: (b) => _deleteBackupFor(ws, b),
             onOpenPrinciples: _openPrinciples,
+            onSignOut: _signOut,
           ),
         ),
       ),
     );
+  }
+
+  void _openGroup(Workspace ws) {
+    final user = _user;
+    if (user == null) return;
+    _navigatorKey.currentState?.push(
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(
+            title: Text(
+              ws.isPersonal ? t('My account', 'আমার হিসাব') : ws.name,
+            ),
+          ),
+          body: GroupDetailScreen(
+            workspace: ws,
+            currentUid: user.uid,
+            isCurrent: ws.id == _workspace?.id,
+            onSwitch: () {
+              _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+              _openWorkspace(ws);
+            },
+            onRename: (name) => _renameGroup(ws, name),
+            onRegenerateKey: () => _regenerateKey(ws),
+            onRemoveMember: (uid) => _removeMemberFrom(ws, uid),
+            onLeave: () => _leaveGroup(ws),
+            onDelete: () => _deleteGroup(ws),
+            onListBackups: () => _listBackupsFor(ws),
+            onCreateBackup: () => _createBackupFor(ws),
+            onRestoreBackup: (b) => _restoreBackupFor(ws, b),
+            onDeleteBackup: (b) => _deleteBackupFor(ws, b),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showCreateGroupDialog() async {
+    final context = _navigatorKey.currentContext;
+    if (context == null) return;
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(t('Create a group', 'নতুন দল তৈরি করুন')),
+        content: TextField(
+          controller: controller,
+          decoration: InputDecoration(labelText: t('Group name', 'দলের নাম')),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(t('Cancel', 'বাতিল')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: Text(t('Create group', 'দল তৈরি করুন')),
+          ),
+        ],
+      ),
+    );
+    if (name == null || name.trim().isEmpty) return;
+    final key = await _createGroup(name.trim(), null, false);
+    if (key != null && mounted) {
+      final ctx = _navigatorKey.currentContext;
+      if (ctx != null && ctx.mounted) {
+        ScaffoldMessenger.of(ctx).showSnackBar(
+          SnackBar(
+            content: Text(
+              t(
+                'Group created. Invite key: $key',
+                'দল তৈরি হয়েছে। যোগদানের চাবি: $key',
+              ),
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _showJoinGroupDialog() async {
+    final context = _navigatorKey.currentContext;
+    if (context == null) return;
+    final controller = TextEditingController();
+    final key = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(t('Join with a key', 'চাবি দিয়ে যোগ দিন')),
+        content: TextField(
+          controller: controller,
+          decoration: InputDecoration(
+            labelText: t('Invite key', 'যোগদানের চাবি'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(t('Cancel', 'বাতিল')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: Text(t('Join', 'যোগ দিন')),
+          ),
+        ],
+      ),
+    );
+    if (key == null || key.trim().isEmpty) return;
+    final ok = await _joinGroup(key.trim());
+    if (!ok && mounted) {
+      final ctx = _navigatorKey.currentContext;
+      if (ctx != null && ctx.mounted) {
+        ScaffoldMessenger.of(ctx).showSnackBar(
+          SnackBar(
+            content: Text(
+              t(
+                'That key did not work — check it and try again',
+                'চাবিটি কাজ করেনি — যাচাই করে আবার চেষ্টা করুন',
+              ),
+            ),
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _addBorrower() async {
@@ -728,12 +1016,12 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SheetHeader(title: 'কার জন্য ঋণ?'),
+            SheetHeader(title: t('Loan for whom?', 'কার জন্য ঋণ?')),
             Flexible(
               child: borrowers.isEmpty
-                  ? const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text('আগে একজন ঋণগ্রহীতা যোগ করুন'),
+                  ? Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(t('Add a borrower first', 'আগে একজন ঋণগ্রহীতা যোগ করুন')),
                     )
                   : ListView.builder(
                       shrinkWrap: true,
@@ -773,13 +1061,23 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'কর্যে হাসানা',
-      navigatorKey: _navigatorKey,
-      theme: QardTheme.light(),
-      darkTheme: QardTheme.dark(),
-      themeMode: _themeMode,
-      home: Builder(builder: (context) => _home(context)),
+    return ValueListenableBuilder<String>(
+      valueListenable: langNotifier,
+      builder: (context, lang, _) => MaterialApp(
+        title: t('Qard Hasanah', 'কর্যে হাসানা'),
+        navigatorKey: _navigatorKey,
+        theme: QardTheme.light(),
+        darkTheme: QardTheme.dark(),
+        themeMode: _themeMode,
+        locale: Locale(lang),
+        supportedLocales: const [Locale('en'), Locale('bn')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: Builder(builder: (context) => _home(context)),
+      ),
     );
   }
 
@@ -791,13 +1089,16 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
     // and no data may show without it.
     if (_user == null) {
       if (widget.auth == null && !SyncService.available) {
-        return const Scaffold(
+        return Scaffold(
           body: Center(
             child: Padding(
-              padding: EdgeInsets.all(24),
+              padding: const EdgeInsets.all(24),
               child: Text(
-                'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না।\n'
-                'সাইন ইন করতে সংযোগ দরকার — আবার চেষ্টা করুন।',
+                t(
+                  'No internet connection.\nSign-in needs a '
+                      'connection — please try again.',
+                  'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না।\nসাইন ইন করতে সংযোগ দরকার — আবার চেষ্টা করুন।',
+                ),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -822,11 +1123,10 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
   }
 
   Widget _shell(BuildContext context, Workspace ws, QardStore store) {
-    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      // HisabBoi top bar: logo + name, workspace pill, activity
-      // bell, avatar (opens profile). Theme toggle lives in
-      // settings now — the bell took its place (360px bar).
+      // HisabBoi top bar: logo + name, workspace pill (dropdown),
+      // activity bell, settings gear (Round 3 replaced the avatar;
+      // the profile now lives inside settings).
       appBar: AppBar(
         titleSpacing: 16,
         title: const Row(
@@ -847,35 +1147,15 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
           _workspacePill(context, ws),
           IconButton(
             icon: const Icon(Icons.notifications_outlined),
-            tooltip: 'কার্যকলাপ',
+            tooltip: t('Activity', 'কার্যকলাপ'),
             onPressed: _openActivity,
           ),
           Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Tooltip(
-              message: 'আমার প্রোফাইল',
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: _openProfile,
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    _profile?.initial ?? '?',
-                    style: TextStyle(
-                      fontFamily: QardFonts.serif,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 17,
-                      color: scheme.onPrimaryContainer,
-                    ),
-                  ),
-                ),
-              ),
+            padding: const EdgeInsets.only(right: 4),
+            child: IconButton(
+              icon: const Icon(Icons.settings_outlined),
+              tooltip: t('Settings', 'সেটিংস'),
+              onPressed: _openSettings,
             ),
           ),
         ],
@@ -885,12 +1165,12 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
         actions: [
           QardDialAction(
             icon: Icons.person_add_outlined,
-            label: 'নতুন ঋণ গ্রহণকারী',
+            label: t('New borrower', 'নতুন ঋণ গ্রহণকারী'),
             onTap: _addBorrower,
           ),
           QardDialAction(
             icon: Icons.add_circle_outline,
-            label: 'ঋণ যোগ করুন',
+            label: t('Add loan', 'ঋণ যোগ করুন'),
             onTap: _addLoan,
           ),
         ],
@@ -902,11 +1182,11 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
         padding: EdgeInsets.zero,
         child: Row(
           children: [
-            _navItem(0, Icons.home_outlined, Icons.home, 'হোম'),
-            _navItem(1, Icons.people_outlined, Icons.people, 'ঋণগ্রহীতা'),
+            _navItem(0, Icons.home_outlined, Icons.home, t('Home', 'হোম')),
+            _navItem(1, Icons.people_outlined, Icons.people, t('Borrowers', 'ঋণগ্রহীতা')),
             const SizedBox(width: 72),
-            _navItem(2, Icons.handshake_outlined, Icons.handshake, 'ঋণদাতা'),
-            _navItem(3, Icons.history_outlined, Icons.history, 'ইতিহাস'),
+            _navItem(2, Icons.handshake_outlined, Icons.handshake, t('Lenders', 'ঋণদাতা')),
+            _navItem(3, Icons.history_outlined, Icons.history, t('History', 'ইতিহাস')),
           ],
         ),
       ),
@@ -980,9 +1260,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(999),
-          onTap: _workspaces.length > 1
-              ? () => _showWorkspaceSwitcher(context)
-              : _openSettings,
+          onTap: () => _showWorkspaceSwitcher(context),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             child: Row(
@@ -997,13 +1275,19 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 84),
                   child: Text(
-                    ws.isPersonal ? 'আমার হিসাব' : ws.name,
+                    ws.isPersonal ? t('My account', 'আমার হিসাব') : ws.name,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
+                ),
+                const SizedBox(width: 2),
+                Icon(
+                  Icons.arrow_drop_down,
+                  size: 16,
+                  color: scheme.primary,
                 ),
               ],
             ),
@@ -1022,16 +1306,16 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SheetHeader(title: 'ওয়ার্কস্পেস বদলান'),
+            SheetHeader(title: t('Switch group', 'দল বদলান')),
             for (final ws in _workspaces)
               ListTile(
                 leading: Icon(
                   ws.isPersonal ? Icons.person_outline : Icons.group_outlined,
                 ),
-                title: Text(ws.name),
-                subtitle: Text(
-                  ws.isPersonal ? 'ব্যক্তিগত' : '${ws.members.length} জন সদস্য',
+                title: Text(
+                  ws.isPersonal ? t('My account', 'আমার হিসাব') : ws.name,
                 ),
+                subtitle: Text(workspaceSubtitle(ws, _user?.uid ?? '')),
                 trailing: ws.id == _workspace?.id
                     ? const Icon(Icons.check, color: QardColors.emerald)
                     : null,
@@ -1042,7 +1326,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
               ),
             ListTile(
               leading: const Icon(Icons.settings_outlined),
-              title: const Text('ওয়ার্কস্পেস পরিচালনা'),
+              title: Text(t('Manage groups', 'দল পরিচালনা')),
               onTap: () {
                 Navigator.pop(sheetContext);
                 _openSettings();
