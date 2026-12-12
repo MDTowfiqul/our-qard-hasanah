@@ -68,7 +68,7 @@ jobs:
           curl -fsSL "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notoserifbengali/NotoSerifBengali%5Bwdth%2Cwght%5D.ttf" -o assets/fonts/NotoSerifBengali.ttf
           curl -fsSL "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosansbengali/NotoSansBengali%5Bwdth%2Cwght%5D.ttf" -o assets/fonts/NotoSansBengali.ttf
           PY=$(command -v python3 || command -v python)
-          $PY -m pip install --quiet pillow
+          $PY -m pip install --quiet --break-system-packages pillow
           $PY tools/make_assets.py
           cp -r assets app/assets
           cp -r android-icons/res/. app/android/app/src/main/res/
@@ -118,6 +118,9 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      - name: Install unzip
+        shell: bash
+        run: choco install unzip -y --no-progress
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -136,7 +139,7 @@ jobs:
           curl -fsSL "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notoserifbengali/NotoSerifBengali%5Bwdth%2Cwght%5D.ttf" -o assets/fonts/NotoSerifBengali.ttf
           curl -fsSL "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosansbengali/NotoSansBengali%5Bwdth%2Cwght%5D.ttf" -o assets/fonts/NotoSansBengali.ttf
           PY=$(command -v python3 || command -v python)
-          $PY -m pip install --quiet pillow
+          $PY -m pip install --quiet --break-system-packages pillow
           $PY tools/make_assets.py
           cp -r assets app/assets
           cp -r android-icons/res/. app/android/app/src/main/res/
@@ -171,7 +174,7 @@ jobs:
           curl -fsSL "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notoserifbengali/NotoSerifBengali%5Bwdth%2Cwght%5D.ttf" -o assets/fonts/NotoSerifBengali.ttf
           curl -fsSL "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosansbengali/NotoSansBengali%5Bwdth%2Cwght%5D.ttf" -o assets/fonts/NotoSansBengali.ttf
           PY=$(command -v python3 || command -v python)
-          $PY -m pip install --quiet pillow
+          $PY -m pip install --quiet --break-system-packages pillow
           $PY tools/make_assets.py
           cp -r assets app/assets
           cp -r android-icons/res/. app/android/app/src/main/res/
