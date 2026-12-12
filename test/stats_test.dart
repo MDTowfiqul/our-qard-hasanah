@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use // material.dart is deprecated in the CI Flutter version; the suggested replacement package is not a dependency, and the import still works.
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:qard_hasanah/i18n.dart';
 import 'package:qard_hasanah/models.dart';
 import 'package:qard_hasanah/stats.dart';
 
@@ -105,7 +106,14 @@ void main() {
     expect(s.loanCount, 2);
   });
 
-  test('greetingFor picks the Bengali greeting by hour', () {
+  test('greetingFor picks the greeting by hour, in the UI language', () {
+    addTearDown(() => langNotifier.value = 'en');
+    expect(greetingFor(DateTime(2026, 1, 1, 6)), 'Good morning');
+    expect(greetingFor(DateTime(2026, 1, 1, 13)), 'Good noon');
+    expect(greetingFor(DateTime(2026, 1, 1, 16)), 'Good afternoon');
+    expect(greetingFor(DateTime(2026, 1, 1, 19)), 'Good evening');
+    expect(greetingFor(DateTime(2026, 1, 1, 23)), 'Good night');
+    langNotifier.value = 'bn';
     expect(greetingFor(DateTime(2026, 1, 1, 6)), 'শুভ সকাল');
     expect(greetingFor(DateTime(2026, 1, 1, 13)), 'শুভ দুপুর');
     expect(greetingFor(DateTime(2026, 1, 1, 16)), 'শুভ বিকাল');
