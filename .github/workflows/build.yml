@@ -68,8 +68,7 @@ jobs:
           curl -fsSL "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notoserifbengali/NotoSerifBengali%5Bwdth%2Cwght%5D.ttf" -o assets/fonts/NotoSerifBengali.ttf
           curl -fsSL "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosansbengali/NotoSansBengali%5Bwdth%2Cwght%5D.ttf" -o assets/fonts/NotoSansBengali.ttf
           PY=$(command -v python3 || command -v python)
-          $PY -m pip install --quiet --break-system-packages pillow
-          $PY tools/make_assets.py
+          $PY tools/decode_assets.py
           cp -r assets app/assets
           cp -r android-icons/res/. app/android/app/src/main/res/
       - name: Analyse, test and build
@@ -139,8 +138,7 @@ jobs:
           curl -fsSL "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notoserifbengali/NotoSerifBengali%5Bwdth%2Cwght%5D.ttf" -o assets/fonts/NotoSerifBengali.ttf
           curl -fsSL "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosansbengali/NotoSansBengali%5Bwdth%2Cwght%5D.ttf" -o assets/fonts/NotoSansBengali.ttf
           PY=$(command -v python3 || command -v python)
-          $PY -m pip install --quiet --break-system-packages pillow
-          $PY tools/make_assets.py
+          $PY tools/decode_assets.py
           cp -r assets app/assets
           cp -r android-icons/res/. app/android/app/src/main/res/
       - name: Build Windows
@@ -174,8 +172,7 @@ jobs:
           curl -fsSL "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notoserifbengali/NotoSerifBengali%5Bwdth%2Cwght%5D.ttf" -o assets/fonts/NotoSerifBengali.ttf
           curl -fsSL "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosansbengali/NotoSansBengali%5Bwdth%2Cwght%5D.ttf" -o assets/fonts/NotoSansBengali.ttf
           PY=$(command -v python3 || command -v python)
-          $PY -m pip install --quiet --break-system-packages pillow
-          $PY tools/make_assets.py
+          $PY tools/decode_assets.py
           cp -r assets app/assets
           cp -r android-icons/res/. app/android/app/src/main/res/
       - name: Build iOS (no codesign)
