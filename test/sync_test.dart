@@ -9,32 +9,69 @@ import 'package:qard_hasanah/sync/sync_service.dart';
 import 'package:qard_hasanah/sync/workspace.dart';
 
 void main() {
-  test('activity describes who did what, in Taka', () {
+  test('activity describes who did what, in Bengali and Taka', () {
     final e = ActivityEvent(
-        id: 'e1',
-        actorName: 'Towfiqul',
-        action: 'added loan',
-        personId: 'b01',
-        amountTaka: 2500,
-        at: DateTime(2026, 12, 9));
+      id: 'e1',
+      actorName: 'Towfiqul',
+      action: 'added loan',
+      personId: 'b01',
+      amountTaka: 2500,
+      at: DateTime(2026, 12, 9),
+      personLabel: '১ম ব্যক্তি',
+    );
     expect(e.describe(), contains('Towfiqul'));
     expect(e.describe(), contains('৳2,500'));
+    expect(e.describe(), contains('ঋণ যোগ করেছেন'));
+    expect(e.describe(), contains('১ম ব্যক্তি'));
     expect(e.describe().contains('\$'), isFalse);
+    // The legacy 'You' actor renders as আপনি.
+    final mine = ActivityEvent(
+      id: 'e2',
+      actorName: 'You',
+      action: 'recorded repayment',
+      personId: 'b01',
+      amountTaka: 1000,
+      at: DateTime(2026, 12, 9),
+    );
+    expect(mine.describe(), startsWith('আপনি'));
+    expect(mine.describe(), contains('পরিশোধ রেকর্ড করেছেন'));
+  });
+
+  test('derived activity never shows 1970 for created=0 loans', () {
+    final loans = [
+      Loan(
+        id: 'l0',
+        personId: 'b01',
+        kind: 'borrow',
+        ordinal: '১ম বার',
+        amountTaka: 2500,
+        date: '2022-08-26',
+        promisedDate: null,
+        actualRepaymentDate: null,
+        note: '',
+        created: 0,
+      ),
+    ];
+    final event = activityFromLoans(loans).first;
+    expect(event.at.year, 2022);
+    expect(event.at.month, 8);
+    expect(event.at.day, 26);
   });
 
   test('activityFromLoans derives one event per loan', () {
     final loans = [
       Loan(
-          id: 'l1',
-          personId: 'b01',
-          kind: 'borrow',
-          ordinal: '১ম বার',
-          amountTaka: 2500,
-          date: '2022-08-26',
-          promisedDate: null,
-          actualRepaymentDate: null,
-          note: '',
-          created: 0),
+        id: 'l1',
+        personId: 'b01',
+        kind: 'borrow',
+        ordinal: '১ম বার',
+        amountTaka: 2500,
+        date: '2022-08-26',
+        promisedDate: null,
+        actualRepaymentDate: null,
+        note: '',
+        created: 0,
+      ),
     ];
     final events = activityFromLoans(loans);
     expect(events.length, 1);
@@ -46,13 +83,16 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final s = await QardStore.load();
     for (var i = 0; i < 205; i++) {
-      s.appendActivity(ActivityEvent(
+      s.appendActivity(
+        ActivityEvent(
           id: 'e$i',
           actorName: 'You',
           action: 'added loan',
           personId: 'b01',
           amountTaka: 100,
-          at: DateTime(2026, 12, 9)));
+          at: DateTime(2026, 12, 9),
+        ),
+      );
     }
     expect(s.activity.length, 200);
     expect(s.activity.first.id, 'e5');
@@ -69,84 +109,132 @@ void main() {
     expect(key, matches(RegExp(r'^[A-HJ-NP-Z2-9]{6}$')));
   });
 
-  test('joining with a wrong key returns null', () async {
-    expect(await joinWorkspace('WRONG!'), isNull);
-  });
-
-  test('joining with a well-formed key returns null until Task 19', () async {
-    // No Firestore lookup yet — the stub cannot find any workspace.
-    expect(await joinWorkspace('ABCDEF'), isNull);
-  });
-
-  test('workspace round-trips through JSON', () {
+  test('workspace v2 round-trips through JSON with members by uid', () {
     final w = Workspace(
-        id: 'w1',
-        name: 'কর্যে হাসানা',
-        accessKey: 'ABCDEF',
-        memberNames: ['Towfiqul', 'Tamim']);
+      id: 'w1',
+      name: 'আমাদের কর্যে হাসানা',
+      kind: 'group',
+      inviteKey: 'K7M2QX',
+      adminUid: 'u1',
+      members: {
+        'u1': const WorkspaceMember(
+          uid: 'u1',
+          name: 'Towfiqul',
+          role: 'admin',
+          joinedAt: 1,
+        ),
+        'u2': const WorkspaceMember(
+          uid: 'u2',
+          name: 'Tamim',
+          role: 'member',
+          joinedAt: 2,
+        ),
+      },
+      createdAt: 1,
+    );
     final back = Workspace.fromJson(w.toJson());
     expect(back.id, 'w1');
-    expect(back.accessKey, 'ABCDEF');
-    expect(back.memberNames, ['Towfiqul', 'Tamim']);
+    expect(back.inviteKey, 'K7M2QX');
+    expect(back.adminUid, 'u1');
+    expect(back.memberUids, containsAll(['u1', 'u2']));
+    expect(back.members['u2']!.name, 'Tamim');
+    expect(back.isPersonal, isFalse);
   });
 
-  test('sync service is initialised only when Firebase config is present',
-      () async {
-    // With the config compiled in, SyncService.init() completes.
-    // In tests there is no Firebase platform plugin, so the service
-    // reports unavailable — but init itself must complete normally
-    // and the app must keep working offline.
-    await SyncService.init();
-    expect(SyncService.configPresent, isTrue);
+  test('only the admin can delete; members are members by uid', () {
+    final w = Workspace(
+      id: 'w1',
+      name: 'Qard Hasanah',
+      kind: 'group',
+      inviteKey: 'ABC123',
+      adminUid: 'u1',
+      members: {
+        'u1': const WorkspaceMember(
+          uid: 'u1',
+          name: 'Towfiqul',
+          role: 'admin',
+          joinedAt: 1,
+        ),
+        'u2': const WorkspaceMember(
+          uid: 'u2',
+          name: 'Tamim',
+          role: 'member',
+          joinedAt: 2,
+        ),
+      },
+      createdAt: 1,
+    );
+    expect(w.isAdmin('u1'), isTrue);
+    expect(w.canDelete('u1'), isTrue);
+    expect(w.isMember('u2'), isTrue);
+    expect(w.canDelete('u2'), isFalse);
+    expect(w.isMember('u9'), isFalse);
   });
+
+  test(
+    'sync service is initialised only when Firebase config is present',
+    () async {
+      // With the config compiled in, SyncService.init() completes.
+      // In tests there is no Firebase platform plugin, so the service
+      // reports unavailable — but init itself must complete normally
+      // and the app must keep working offline.
+      await SyncService.init();
+      expect(SyncService.configPresent, isTrue);
+    },
+  );
 
   test('sync service options match the verified Firebase project', () {
     expect(SyncService.firebaseOptions.projectId, 'qard-hasanah-a43c7');
-    expect(SyncService.firebaseOptions.appId,
-        '1:459340972317:android:01ddf6d85e26ff656261f4');
+    expect(
+      SyncService.firebaseOptions.appId,
+      '1:459340972317:android:01ddf6d85e26ff656261f4',
+    );
     expect(SyncService.firebaseOptions.messagingSenderId, '459340972317');
   });
 
-  test('streams are empty and pushes are no-ops when Firebase is unavailable',
-      () async {
-    await SyncService.init();
-    expect(SyncService.available, isFalse);
-    expect(await SyncService.personsStream('w1').first, isEmpty);
-    expect(await SyncService.loansStream('w1').first, isEmpty);
-    expect(await SyncService.activityStream('w1').first, isEmpty);
-    // Must complete normally, not throw.
-    await SyncService.pushPerson('w1', seedPersons().first);
-    await SyncService.pushLoan('w1', seedLoans().first);
-    expect(await SyncService.findWorkspaceByKey('ABCDEF'), isNull);
-  });
+  test(
+    'streams are empty and pushes are no-ops when Firebase is unavailable',
+    () async {
+      await SyncService.init();
+      expect(SyncService.available, isFalse);
+      expect(await SyncService.personsStream('w1').first, isEmpty);
+      expect(await SyncService.loansStream('w1').first, isEmpty);
+      expect(await SyncService.activityStream('w1').first, isEmpty);
+      // Must complete normally, not throw.
+      await SyncService.pushPerson('w1', seedPersons().first);
+      await SyncService.pushLoan('w1', seedLoans().first);
+    },
+  );
 
   test('flushing the same queued loan twice writes it once', () async {
     SharedPreferences.setMockInitialValues({});
     final s = await QardStore.load();
     expect(s.loans.where((x) => x.id == 'q1').length, 0);
     final l = Loan(
-        id: 'q1',
-        personId: 'b01',
-        kind: 'borrow',
-        ordinal: '১ম বার',
-        amountTaka: 2500,
-        date: '2022-08-26',
-        promisedDate: null,
-        actualRepaymentDate: null,
-        note: '',
-        created: 0);
+      id: 'q1',
+      personId: 'b01',
+      kind: 'borrow',
+      ordinal: '১ম বার',
+      amountTaka: 2500,
+      date: '2022-08-26',
+      promisedDate: null,
+      actualRepaymentDate: null,
+      note: '',
+      created: 0,
+    );
+    SyncService.setWorkspace(null);
     await SyncService.queueLoan(l);
     await SyncService.queueLoan(l);
     await SyncService.flushQueue();
-    expect((await QardStore.load()).loans.where((x) => x.id == 'q1').length,
-        1);
+    expect((await QardStore.load()).loans.where((x) => x.id == 'q1').length, 1);
   });
 
-  test('offline queue survives a flush while Firebase is unavailable',
-      () async {
-    SharedPreferences.setMockInitialValues({});
-    SyncService.setWorkspace('w-test');
-    final l = Loan(
+  test(
+    'offline queue survives a flush while Firebase is unavailable',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      SyncService.setWorkspace('w-test');
+      final l = Loan(
         id: 'q9',
         personId: 'b01',
         kind: 'borrow',
@@ -156,78 +244,69 @@ void main() {
         promisedDate: null,
         actualRepaymentDate: null,
         note: '',
-        created: 0);
-    await SyncService.queueLoan(l);
-    await SyncService.flushQueue();
-    // Still queued: the next flush (when online) must retry it.
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(SyncService.queueKey);
-    expect(raw, isNotNull);
-    expect(raw, contains('q9'));
-    expect((await QardStore.load()).loans.where((x) => x.id == 'q9').length,
-        1);
-    SyncService.setWorkspace(null);
-  });
+        created: 0,
+      );
+      await SyncService.queueLoan(l);
+      await SyncService.flushQueue();
+      // Still queued: the next flush (when online) must retry it.
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(SyncService.queueKey);
+      expect(raw, isNotNull);
+      expect(raw, contains('q9'));
+      expect(
+        (await QardStore.load(workspaceId: 'w-test')).loans
+            .where((x) => x.id == 'q9')
+            .length,
+        1,
+      );
+      SyncService.setWorkspace(null);
+    },
+  );
 
   test('last write wins on the same loan id', () {
     final older = Loan(
-        id: 'q1',
-        personId: 'b01',
-        kind: 'borrow',
-        ordinal: '১ম বার',
-        amountTaka: 2500,
-        date: '2022-08-26',
-        promisedDate: null,
-        actualRepaymentDate: null,
-        note: 'first',
-        created: 1000);
+      id: 'q1',
+      personId: 'b01',
+      kind: 'borrow',
+      ordinal: '১ম বার',
+      amountTaka: 2500,
+      date: '2022-08-26',
+      promisedDate: null,
+      actualRepaymentDate: null,
+      note: 'first',
+      created: 1000,
+    );
     final newer = Loan(
-        id: 'q1',
-        personId: 'b01',
-        kind: 'borrow',
-        ordinal: '১ম বার',
-        amountTaka: 3000,
-        date: '2022-08-26',
-        promisedDate: null,
-        actualRepaymentDate: null,
-        note: 'second',
-        created: 2000);
+      id: 'q1',
+      personId: 'b01',
+      kind: 'borrow',
+      ordinal: '১ম বার',
+      amountTaka: 3000,
+      date: '2022-08-26',
+      promisedDate: null,
+      actualRepaymentDate: null,
+      note: 'second',
+      created: 2000,
+    );
     expect(resolveConflict(older, newer).amountTaka, 3000);
     expect(resolveConflict(newer, older).amountTaka, 3000);
   });
 
-  test('a new loan in the workspace creates a push payload with actor and amount',
-      () {
-    final payload = pushPayloadFor(ActivityEvent(
-        id: 'e1',
-        actorName: 'Tamim',
-        action: 'added loan',
-        personId: 'b01',
-        amountTaka: 2500,
-        at: DateTime(2026, 12, 9)));
-    expect(payload['title'], contains('Tamim'));
-    expect(payload['body'], contains('৳2,500'));
-  });
-
-  test('members can add but cannot delete by default', () {
-    final w = Workspace(
-        id: 'w1',
-        name: 'Qard Hasanah',
-        accessKey: 'ABC123',
-        memberNames: ['Towfiqul', 'Tamim']);
-    expect(w.canAdd('Tamim'), isTrue);
-    expect(w.canDelete('Tamim'), isFalse);
-  });
-
-  test('the workspace creator (first member) can delete', () {
-    final w = Workspace(
-        id: 'w1',
-        name: 'Qard Hasanah',
-        accessKey: 'ABC123',
-        memberNames: ['Towfiqul', 'Tamim', 'Zahidul Islam', 'Nadim']);
-    expect(w.canDelete('Towfiqul'), isTrue);
-    expect(w.canAdd('Towfiqul'), isTrue);
-    expect(w.canDelete('Nadim'), isFalse);
-    expect(w.canAdd('Ainon'), isFalse);
-  });
+  test(
+    'a new loan in the workspace creates a push payload with actor and amount',
+    () {
+      final payload = pushPayloadFor(
+        ActivityEvent(
+          id: 'e1',
+          actorName: 'Tamim',
+          action: 'added loan',
+          personId: 'b01',
+          amountTaka: 2500,
+          at: DateTime(2026, 12, 9),
+        ),
+      );
+      expect(payload['title'], contains('Tamim'));
+      expect(payload['body'], contains('৳2,500'));
+    },
+  );
 }

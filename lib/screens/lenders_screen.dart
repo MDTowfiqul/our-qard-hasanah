@@ -76,9 +76,8 @@ class LendersScreen extends StatelessWidget {
                   person.totalTaka == null
                       ? '—'
                       : formatTaka(person.totalTaka!),
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: scheme.onSurface,
-                      ),
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(color: scheme.onSurface),
                 ),
                 onTap: () => onOpenPerson(person),
               ),
@@ -99,11 +98,17 @@ class LenderDetailScreen extends StatelessWidget {
     required this.person,
     required this.loans,
     this.onSaveLoan,
+    this.isAdmin = true,
+    this.onSavePerson,
   });
 
   final Person person;
   final List<Loan> loans;
   final void Function(Loan)? onSaveLoan;
+
+  /// Private details + contact section are admin-only.
+  final bool isAdmin;
+  final void Function(Person)? onSavePerson;
 
   @override
   Widget build(BuildContext context) {
@@ -111,7 +116,24 @@ class LenderDetailScreen extends StatelessWidget {
         .where((l) => l.personId == person.id && l.kind == 'lend')
         .toList();
     return Scaffold(
-      appBar: AppBar(title: Text(person.name)),
+      appBar: AppBar(
+        title: Text(person.name),
+        actions: [
+          if (onSavePerson != null)
+            IconButton(
+              icon: const Icon(Icons.edit_outlined),
+              tooltip: 'সম্পাদনা',
+              onPressed: () async {
+                final saved = await showBorrowerDialog(
+                  context,
+                  person,
+                  isAdmin: isAdmin,
+                );
+                if (saved != null) onSavePerson!(saved);
+              },
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -130,11 +152,9 @@ class LenderDetailScreen extends StatelessWidget {
                     Text(
                       person.ordinalLabel,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurface
-                                .withAlpha(153),
-                          ),
+                        color: Theme.of(context).colorScheme.onSurface
+                            .withAlpha(153),
+                      ),
                     ),
                   ],
                 ),
@@ -148,17 +168,31 @@ class LenderDetailScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ProfileRow(label: 'ঋণ প্রদানকারী', value: person.ordinalLabel),
+                  ProfileRow(
+                    label: 'ঋণ প্রদানকারী',
+                    value: person.ordinalLabel,
+                  ),
                   ProfileRow(label: 'নাম', value: person.name),
-                  ProfileRow(
+                  if (isAdmin) ...[
+                    ProfileRow(
                       label: 'পিতা/স্বামীর নাম',
-                      value: person.fatherOrHusbandName),
-                  ProfileRow(label: 'মোবাইল নম্বর', value: person.phone),
-                  ProfileRow(label: 'সাক্ষীর নাম', value: person.witnessName),
-                  ProfileRow(
-                      label: 'সাক্ষীর মোবাইল নম্বর', value: person.witnessPhone),
-                  ProfileRow(label: 'বর্তমান ঠিকানা', value: person.presentAddress),
-                  ProfileRow(label: 'স্থায়ী ঠিকানা', value: person.permanentAddress),
+                      value: person.fatherOrHusbandName,
+                    ),
+                    ProfileRow(label: 'মোবাইল নম্বর', value: person.phone),
+                    ProfileRow(label: 'সাক্ষীর নাম', value: person.witnessName),
+                    ProfileRow(
+                      label: 'সাক্ষীর মোবাইল নম্বর',
+                      value: person.witnessPhone,
+                    ),
+                    ProfileRow(
+                      label: 'বর্তমান ঠিকানা',
+                      value: person.presentAddress,
+                    ),
+                    ProfileRow(
+                      label: 'স্থায়ী ঠিকানা',
+                      value: person.permanentAddress,
+                    ),
+                  ],
                   ProfileRow(
                     label: 'মোট ঋণের আদান প্রদান',
                     value: person.totalTaka == null
@@ -169,6 +203,8 @@ class LenderDetailScreen extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: QardSpacing.item),
+          if (isAdmin) ContactChips(person: person) else const AdminOnlyNote(),
           const SizedBox(height: QardSpacing.section),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -208,14 +244,15 @@ class LenderDetailScreen extends StatelessWidget {
                 for (final loan in given)
                   ListTile(
                     leading: const TintedIconSquare(
-                        icon: Icons.north_east, size: 44),
+                      icon: Icons.north_east,
+                      size: 44,
+                    ),
                     title: Text(loan.ordinal),
                     subtitle: Text('ঋণ প্রদানের তারিখ: ${loan.date}'),
                     trailing: Text(
                       formatTaka(loan.amountTaka),
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            color: QardColors.emerald,
-                          ),
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(color: QardColors.emerald),
                     ),
                   ),
               ],

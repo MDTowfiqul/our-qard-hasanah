@@ -80,7 +80,8 @@ Widget _sheetScaffold({
                     child: Text(
                       error,
                       style: TextStyle(
-                          color: Theme.of(context).colorScheme.error),
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
                   ),
               ],
@@ -110,53 +111,63 @@ Widget _sheetScaffold({
   );
 }
 
-  /// Shared date field: tap opens the date picker (Expensy
-  /// FintechDateField pattern — the field itself is the picker).
-  Widget _dateField({
-    required BuildContext context,
-    required TextEditingController controller,
-    required String label,
-    required void Function() refresh,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: TextField(
-        controller: controller,
-        readOnly: true,
-        decoration: InputDecoration(
-          labelText: label,
-          suffixIcon: const Icon(Icons.calendar_today_outlined),
-        ),
-        onTap: () async {
-          final initial =
-              DateTime.tryParse(controller.text) ?? DateTime.now();
-          final picked = await _pickDate(context, initial);
-          if (picked != null) {
-            controller.text = _fmt(picked);
-            refresh();
-          }
-        },
+/// Shared date field: tap opens the date picker (Expensy
+/// FintechDateField pattern — the field itself is the picker).
+Widget _dateField({
+  required BuildContext context,
+  required TextEditingController controller,
+  required String label,
+  required void Function() refresh,
+}) {
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: TextField(
+      controller: controller,
+      readOnly: true,
+      decoration: InputDecoration(
+        labelText: label,
+        suffixIcon: const Icon(Icons.calendar_today_outlined),
       ),
-    );
-  }
+      onTap: () async {
+        final initial = DateTime.tryParse(controller.text) ?? DateTime.now();
+        final picked = await _pickDate(context, initial);
+        if (picked != null) {
+          controller.text = _fmt(picked);
+          refresh();
+        }
+      },
+    ),
+  );
+}
 
-/// Add/edit borrower sheet. Collects the profile half of the 11
-/// registration fields: নাম, পিতা/স্বামীর নাম, সাক্ষীর নাম,
-/// সাক্ষীর মোবাইল নম্বর, বর্তমান ঠিকানা, স্থায়ী ঠিকানা, খরচের খাত,
-/// ঋণ গ্রহনকারীর মোবাইল নম্বর. Name is required.
-Future<Person?> showBorrowerDialog(BuildContext context, Person? existing) {
+/// Add/edit person sheet. Collects the profile half of the 11
+/// registration fields plus social contacts. Private fields (phone,
+/// family/address/witness, WhatsApp/Messenger/Telegram) are shown
+/// only to the workspace admin — non-admin members edit the public
+/// fields (name, status, expense category) and never see the rest.
+/// Name is required.
+Future<Person?> showBorrowerDialog(
+  BuildContext context,
+  Person? existing, {
+  bool isAdmin = true,
+}) {
   final name = TextEditingController(text: existing?.name ?? '');
-  final father = TextEditingController(text: existing?.fatherOrHusbandName ?? '');
+  final father = TextEditingController(
+    text: existing?.fatherOrHusbandName ?? '',
+  );
   final witness = TextEditingController(text: existing?.witnessName ?? '');
-  final witnessPhone =
-      TextEditingController(text: existing?.witnessPhone ?? '');
-  final present =
-      TextEditingController(text: existing?.presentAddress ?? '');
-  final permanent =
-      TextEditingController(text: existing?.permanentAddress ?? '');
-  final expense =
-      TextEditingController(text: existing?.expenseCategory ?? '');
+  final witnessPhone = TextEditingController(
+    text: existing?.witnessPhone ?? '',
+  );
+  final present = TextEditingController(text: existing?.presentAddress ?? '');
+  final permanent = TextEditingController(
+    text: existing?.permanentAddress ?? '',
+  );
+  final expense = TextEditingController(text: existing?.expenseCategory ?? '');
   final phone = TextEditingController(text: existing?.phone ?? '');
+  final whatsapp = TextEditingController(text: existing?.whatsapp ?? '');
+  final messenger = TextEditingController(text: existing?.messenger ?? '');
+  final telegram = TextEditingController(text: existing?.telegram ?? '');
   var status = existing?.status ?? 'Not started';
   String? error;
 
@@ -183,45 +194,79 @@ Future<Person?> showBorrowerDialog(BuildContext context, Person? existing) {
             DropdownButtonFormField<String>(
               initialValue: status,
               decoration: const InputDecoration(labelText: 'অবস্থা'),
-              items: const ['Done', 'In progress', 'Not started']
-                  .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                  .toList(),
+              items: const [
+                'Done',
+                'In progress',
+                'Not started',
+              ].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
               onChanged: (v) => setState(() => status = v ?? status),
-            ),
-            const SizedBox(height: 4),
-            TextField(
-              controller: father,
-              decoration:
-                  const InputDecoration(labelText: 'পিতা/স্বামীর নাম'),
-            ),
-            TextField(
-              controller: witness,
-              decoration: const InputDecoration(labelText: 'সাক্ষীর নাম'),
-            ),
-            TextField(
-              controller: witnessPhone,
-              keyboardType: TextInputType.phone,
-              decoration:
-                  const InputDecoration(labelText: 'সাক্ষীর মোবাইল নম্বর'),
-            ),
-            TextField(
-              controller: present,
-              decoration: const InputDecoration(labelText: 'বর্তমান ঠিকানা'),
-            ),
-            TextField(
-              controller: permanent,
-              decoration: const InputDecoration(labelText: 'স্থায়ী ঠিকানা'),
             ),
             TextField(
               controller: expense,
               decoration: const InputDecoration(labelText: 'খরচের খাত'),
             ),
-            TextField(
-              controller: phone,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(
-                  labelText: 'ঋণ গ্রহনকারীর মোবাইল নম্বর'),
-            ),
+            if (isAdmin) ...[
+              const SizedBox(height: 12),
+              const Row(
+                children: [
+                  Icon(Icons.lock_outline, size: 16),
+                  SizedBox(width: 6),
+                  Text(
+                    'ব্যক্তিগত তথ্য — শুধু অ্যাডমিন দেখতে পাবেন',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
+              TextField(
+                controller: phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'ঋণ গ্রহনকারীর মোবাইল নম্বর',
+                ),
+              ),
+              TextField(
+                controller: whatsapp,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'WhatsApp নম্বর'),
+              ),
+              TextField(
+                controller: messenger,
+                decoration: const InputDecoration(
+                  labelText: 'Messenger (ইউজারনেম বা লিংক)',
+                ),
+              ),
+              TextField(
+                controller: telegram,
+                decoration: const InputDecoration(
+                  labelText: 'Telegram (ইউজারনেম বা লিংক)',
+                ),
+              ),
+              TextField(
+                controller: father,
+                decoration: const InputDecoration(
+                  labelText: 'পিতা/স্বামীর নাম',
+                ),
+              ),
+              TextField(
+                controller: witness,
+                decoration: const InputDecoration(labelText: 'সাক্ষীর নাম'),
+              ),
+              TextField(
+                controller: witnessPhone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'সাক্ষীর মোবাইল নম্বর',
+                ),
+              ),
+              TextField(
+                controller: present,
+                decoration: const InputDecoration(labelText: 'বর্তমান ঠিকানা'),
+              ),
+              TextField(
+                controller: permanent,
+                decoration: const InputDecoration(labelText: 'স্থায়ী ঠিকানা'),
+              ),
+            ],
           ],
           error: error,
           onCancel: () => Navigator.pop(context),
@@ -246,8 +291,17 @@ Future<Person?> showBorrowerDialog(BuildContext context, Person? existing) {
                 permanentAddress: permanent.text.trim(),
                 totalTaka: existing?.totalTaka,
                 roles: existing?.roles ?? {'borrower'},
-                created: existing?.created ??
-                    DateTime.now().millisecondsSinceEpoch,
+                created:
+                    existing?.created ?? DateTime.now().millisecondsSinceEpoch,
+                whatsapp: isAdmin
+                    ? whatsapp.text.trim()
+                    : (existing?.whatsapp ?? ''),
+                messenger: isAdmin
+                    ? messenger.text.trim()
+                    : (existing?.messenger ?? ''),
+                telegram: isAdmin
+                    ? telegram.text.trim()
+                    : (existing?.telegram ?? ''),
               ),
             );
           },
@@ -269,14 +323,16 @@ Future<Loan?> showLoanDialog(
   String? ordinal,
 }) {
   final isLend = (existing?.kind ?? kind) == 'lend';
-  final amount =
-      TextEditingController(text: existing?.amountTaka.toString() ?? '');
+  final amount = TextEditingController(
+    text: existing?.amountTaka.toString() ?? '',
+  );
   final taken = TextEditingController(
-      text: existing?.date ?? _fmt(DateTime.now()));
-  final promised =
-      TextEditingController(text: existing?.promisedDate ?? '');
-  final actual =
-      TextEditingController(text: existing?.actualRepaymentDate ?? '');
+    text: existing?.date ?? _fmt(DateTime.now()),
+  );
+  final promised = TextEditingController(text: existing?.promisedDate ?? '');
+  final actual = TextEditingController(
+    text: existing?.actualRepaymentDate ?? '',
+  );
   final note = TextEditingController(text: existing?.note ?? '');
   String? error;
 
@@ -360,8 +416,8 @@ Future<Loan?> showLoanDialog(
                     ? null
                     : actual.text.trim(),
                 note: note.text.trim(),
-                created: existing?.created ??
-                    DateTime.now().millisecondsSinceEpoch,
+                created:
+                    existing?.created ?? DateTime.now().millisecondsSinceEpoch,
               ),
             );
           },

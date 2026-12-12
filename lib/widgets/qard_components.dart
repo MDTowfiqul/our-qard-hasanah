@@ -1,7 +1,10 @@
 // ignore_for_file: deprecated_member_use // material.dart is deprecated in the CI Flutter version; the suggested replacement package is not a dependency, and the import still works.
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../cards.dart';
+import '../contacts.dart';
+import '../models.dart';
 import '../theme.dart';
 
 /// Shared HisabBoi-adapted components (2026-12-12). Screens compose
@@ -58,10 +61,7 @@ class QardSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: QardSpacing.tight),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
+      child: Text(label, style: Theme.of(context).textTheme.titleMedium),
     );
   }
 }
@@ -95,18 +95,16 @@ class QardScreenHeader extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: Theme.of(context)
-                    .textTheme
-                    .headlineSmall
+                style: Theme.of(context).textTheme.headlineSmall
                     ?.copyWith(fontSize: 26),
               ),
               if (subtitle != null)
                 Text(
                   subtitle!,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurface.withAlpha(153),
-                        fontSize: 13,
-                      ),
+                    color: scheme.onSurface.withAlpha(153),
+                    fontSize: 13,
+                  ),
                 ),
             ],
           ),
@@ -117,8 +115,7 @@ class QardScreenHeader extends StatelessWidget {
             icon: const Icon(Icons.add, size: 18),
             label: Text(actionLabel!),
             style: FilledButton.styleFrom(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             ),
           ),
       ],
@@ -183,8 +180,7 @@ class QardStatCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(QardRadii.card),
-        border:
-            Border.all(color: scheme.outlineVariant.withAlpha(140)),
+        border: Border.all(color: scheme.outlineVariant.withAlpha(140)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -197,10 +193,10 @@ class QardStatCard extends StatelessWidget {
                 child: Text(
                   label,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurface.withAlpha(166),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    color: scheme.onSurface.withAlpha(166),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               TintedIconSquare(icon: icon, color: accent, size: 34),
@@ -209,19 +205,17 @@ class QardStatCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             value,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontSize: 24,
-                  color: color ?? scheme.onSurface,
-                ),
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontSize: 24, color: color ?? scheme.onSurface),
           ),
           if (caption != null) ...[
             const SizedBox(height: 2),
             Text(
               caption!,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurface.withAlpha(140),
-                    fontSize: 12,
-                  ),
+                color: scheme.onSurface.withAlpha(140),
+                fontSize: 12,
+              ),
             ),
           ],
         ],
@@ -255,8 +249,7 @@ class QardSummaryCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(QardRadii.card),
-        border:
-            Border.all(color: scheme.outlineVariant.withAlpha(140)),
+        border: Border.all(color: scheme.outlineVariant.withAlpha(140)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -269,10 +262,10 @@ class QardSummaryCard extends StatelessWidget {
                   label,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurface.withAlpha(166),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    color: scheme.onSurface.withAlpha(166),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               Container(
@@ -292,10 +285,8 @@ class QardSummaryCard extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               value,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontSize: 17,
-                    color: accent,
-                  ),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontSize: 17, color: accent),
             ),
           ),
         ],
@@ -380,12 +371,14 @@ class QardLedger extends StatelessWidget {
     final rows = <Widget>[];
     for (var i = 0; i < children.length; i++) {
       if (i > 0) {
-        rows.add(Divider(
-          indent: QardSpacing.dividerIndent,
-          endIndent: QardSpacing.screen,
-          height: 1,
-          color: scheme.outlineVariant.withAlpha(120),
-        ));
+        rows.add(
+          Divider(
+            indent: QardSpacing.dividerIndent,
+            endIndent: QardSpacing.screen,
+            height: 1,
+            color: scheme.outlineVariant.withAlpha(120),
+          ),
+        );
       }
       rows.add(children[i]);
     }
@@ -527,9 +520,7 @@ class QardEmptyState extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium
+            style: Theme.of(context).textTheme.titleMedium
                 ?.copyWith(color: scheme.onSurface.withAlpha(204)),
           ),
           if (submessage != null) ...[
@@ -537,9 +528,8 @@ class QardEmptyState extends StatelessWidget {
             Text(
               submessage!,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurface.withAlpha(153),
-                  ),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: scheme.onSurface.withAlpha(153)),
             ),
           ],
           if (actionLabel != null && onAction != null) ...[
@@ -577,20 +567,19 @@ class ProfileRow extends StatelessWidget {
             width: 140,
             child: Text(
               label,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurface.withAlpha(153),
-                  ),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: scheme.onSurface.withAlpha(153)),
             ),
           ),
           Expanded(
             child: Text(
               empty ? '—' : value,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: empty
-                        ? scheme.onSurface.withAlpha(128)
-                        : scheme.onSurface,
-                    fontWeight: FontWeight.w600,
-                  ),
+                color: empty
+                    ? scheme.onSurface.withAlpha(128)
+                    : scheme.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -626,9 +615,9 @@ class MismatchBanner extends StatelessWidget {
             child: Text(
               text,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onErrorContainer,
-                  ),
+                fontWeight: FontWeight.w600,
+                color: scheme.onErrorContainer,
+              ),
             ),
           ),
         ],
@@ -667,9 +656,8 @@ class SheetHeader extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             subtitle!,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurface.withAlpha(153),
-                ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: scheme.onSurface.withAlpha(153)),
           ),
         ],
         const SizedBox(height: 16),
@@ -691,9 +679,10 @@ class QardDialAction {
   final VoidCallback onTap;
 }
 
-/// Emerald squircle speed-dial FAB (HisabBoi stacked buttons): the
-/// main button expands the actions upward with label pills; tapping
-/// an action collapses the dial and runs it.
+/// Emerald squircle speed-dial FAB, docked in the center of the
+/// bottom bar (2026-12-12): the main button expands the actions
+/// upward as centered label pills; tapping an action collapses the
+/// dial and runs it.
 class QardSpeedDial extends StatefulWidget {
   const QardSpeedDial({super.key, required this.actions});
 
@@ -731,51 +720,40 @@ class _QardSpeedDialState extends State<QardSpeedDial>
     final scheme = Theme.of(context).colorScheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         if (_open)
           for (final action in widget.actions.reversed)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Material(
-                    color: scheme.surfaceContainerLowest,
-                    elevation: 2,
-                    borderRadius: BorderRadius.circular(999),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: () {
-                        _toggle();
-                        action.onTap();
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 8),
-                        child: Text(
+              child: Material(
+                color: scheme.surfaceContainerLowest,
+                elevation: 3,
+                borderRadius: BorderRadius.circular(999),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: () {
+                    _toggle();
+                    action.onTap();
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(action.icon, size: 20, color: QardColors.emerald),
+                        const SizedBox(width: 8),
+                        Text(
                           action.label,
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
-                      ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  FloatingActionButton.small(
-                    heroTag: 'dial-${action.label}',
-                    tooltip: action.label,
-                    backgroundColor: scheme.surfaceContainerLowest,
-                    foregroundColor: QardColors.emerald,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    onPressed: () {
-                      _toggle();
-                      action.onTap();
-                    },
-                    child: Icon(action.icon),
-                  ),
-                ],
+                ),
               ),
             ),
         FloatingActionButton(
@@ -789,6 +767,72 @@ class _QardSpeedDialState extends State<QardSpeedDial>
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Tap-to-contact chip row for a person's profile (admin-only data):
+/// call, WhatsApp, Messenger, Telegram — only the channels that are
+/// filled in. Links are normalized by lib/contacts.dart and opened
+/// with url_launcher.
+class ContactChips extends StatelessWidget {
+  const ContactChips({super.key, required this.person});
+
+  final Person person;
+
+  @override
+  Widget build(BuildContext context) {
+    final chips = <(IconData, String, String)>[
+      if (telUrl(person.phone) != null)
+        (Icons.call_outlined, 'কল করুন', telUrl(person.phone)!),
+      if (whatsAppUrl(person.whatsapp) != null)
+        (Icons.chat_outlined, 'WhatsApp', whatsAppUrl(person.whatsapp)!),
+      if (messengerUrl(person.messenger) != null)
+        (Icons.messenger_outline, 'Messenger', messengerUrl(person.messenger)!),
+      if (telegramUrl(person.telegram) != null)
+        (Icons.telegram, 'Telegram', telegramUrl(person.telegram)!),
+    ];
+    if (chips.isEmpty) return const SizedBox.shrink();
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final (icon, label, url) in chips)
+          ActionChip(
+            avatar: Icon(icon, size: 18, color: QardColors.emerald),
+            label: Text(label),
+            onPressed: () =>
+                launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+          ),
+      ],
+    );
+  }
+}
+
+/// Placeholder shown to non-admin members where private borrower
+/// details would be: they exist, but only the admin can see them.
+class AdminOnlyNote extends StatelessWidget {
+  const AdminOnlyNote({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(QardRadii.card),
+        border: Border.all(color: scheme.outlineVariant.withAlpha(140)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.lock_outline, size: 20, color: scheme.primary),
+          const SizedBox(width: QardSpacing.tight),
+          const Expanded(
+            child: Text('যোগাযোগ ও ব্যক্তিগত তথ্য শুধু অ্যাডমিন দেখতে পারেন'),
+          ),
+        ],
+      ),
     );
   }
 }

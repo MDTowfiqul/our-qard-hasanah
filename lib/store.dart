@@ -5,28 +5,50 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'models.dart';
 import 'sync/activity.dart';
 
-/// Local store: one JSON document under SharedPreferences key
-/// `qard-hasanah-v1`, shape `{version: 1, persons: [...], loans: [...],
-/// activity: [...]}`. Same pattern as Our OS (`myos-v1`).
-/// No server, no account (Phase 1).
+/// Local store: one JSON document per workspace under
+/// SharedPreferences key `qard-hasanah-v2-<workspaceId>`, shape
+/// `{version: 1, persons: [...], loans: [...], activity: [...]}` —
+/// the same shape as the single-file backup JSON, so export/import
+/// is a straight copy. Persons are stored merged (public + private);
+/// on non-admin devices the private fields simply never arrive.
+///
+/// The pre-auth single store lived under `qard-hasanah-v1`; it is
+/// read once via [loadLegacy] so existing on-device data can be
+/// offered for import into a workspace — never silently discarded
+/// or auto-uploaded.
 class QardStore {
-  QardStore({required this.persons, required this.loans, List<ActivityEvent>? activity})
-      : activity = activity ?? [];
+  QardStore({
+    required this.persons,
+    required this.loans,
+    List<ActivityEvent>? activity,
+    this.storageKey = legacyStorageKey,
+  }) : activity = activity ?? [];
 
-  static const String storageKey = 'qard-hasanah-v1';
+  static const String legacyStorageKey = 'qard-hasanah-v1';
+  static String keyForWorkspace(String workspaceId) =>
+      'qard-hasanah-v2-$workspaceId';
+
+  final String storageKey;
 
   List<Person> persons;
   List<Loan> loans;
   // Local activity feed (Task 17). Capped at 200 events, oldest dropped.
   List<ActivityEvent> activity;
 
-  static Future<QardStore> load() async {
+  static Future<QardStore> load({String? workspaceId}) async {
+    final key = workspaceId == null
+        ? legacyStorageKey
+        : keyForWorkspace(workspaceId);
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(storageKey);
-    if (raw == null) return QardStore(persons: [], loans: []);
+    final raw = prefs.getString(key);
+    if (raw == null) {
+      return QardStore(persons: [], loans: [], storageKey: key);
+    }
     try {
       final data = jsonDecode(raw) as Map<String, dynamic>;
-      if (data['version'] != 1) return QardStore(persons: [], loans: []);
+      if (data['version'] != 1) {
+        return QardStore(persons: [], loans: [], storageKey: key);
+      }
       final persons = (data['persons'] as List)
           .map((e) => Person.fromJson(e as Map<String, dynamic>))
           .toList();
@@ -36,14 +58,32 @@ class QardStore {
       final activityJson = data['activity'];
       final activity = activityJson is List
           ? activityJson
-              .map((e) => ActivityEvent.fromJson(e as Map<String, dynamic>))
-              .toList()
+                .map((e) => ActivityEvent.fromJson(e as Map<String, dynamic>))
+                .toList()
           : <ActivityEvent>[];
-      return QardStore(persons: persons, loans: loans, activity: activity);
+      return QardStore(
+        persons: persons,
+        loans: loans,
+        activity: activity,
+        storageKey: key,
+      );
     } catch (_) {
       // Corrupt JSON: fall back to empty lists, do not crash.
-      return QardStore(persons: [], loans: []);
+      return QardStore(persons: [], loans: [], storageKey: key);
     }
+  }
+
+  /// The pre-auth on-device store, if it holds anything. Offered
+  /// for import during workspace setup; null when empty/absent.
+  static Future<QardStore?> loadLegacy() async {
+    final store = await load();
+    if (store.persons.isEmpty && store.loans.isEmpty) return null;
+    return store;
+  }
+
+  static Future<void> clearLegacy() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(legacyStorageKey);
   }
 
   Future<void> save() async {
@@ -89,11 +129,11 @@ class QardStore {
   }
 
   String exportJson() => jsonEncode({
-        'version': 1,
-        'persons': persons.map((e) => e.toJson()).toList(),
-        'loans': loans.map((e) => e.toJson()).toList(),
-        'activity': activity.map((e) => e.toJson()).toList(),
-      });
+    'version': 1,
+    'persons': persons.map((e) => e.toJson()).toList(),
+    'loans': loans.map((e) => e.toJson()).toList(),
+    'activity': activity.map((e) => e.toJson()).toList(),
+  });
 
   /// Replace state on success; return false on failure without
   /// touching existing state.
@@ -113,8 +153,8 @@ class QardStore {
       final activityJson = data['activity'];
       final newActivity = activityJson is List
           ? activityJson
-              .map((e) => ActivityEvent.fromJson(e as Map<String, dynamic>))
-              .toList()
+                .map((e) => ActivityEvent.fromJson(e as Map<String, dynamic>))
+                .toList()
           : <ActivityEvent>[];
       persons = newPersons;
       loans = newLoans;

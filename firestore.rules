@@ -1,63 +1,178 @@
-// Firestore rules for Qard Hasanah (Task 22).
+// Firestore rules for Qard Hasanah (2026-12-12 auth round).
 //
 // PUBLISH: Firebase Console -> Firestore Database -> Rules -> paste
 // this file -> Publish. The rules file in the repo alone enforces
-// nothing.
+// nothing. Publish AFTER the auth build is live: the old app (no
+// sign-in) cannot read or write under these rules.
 //
-// IMPORTANT LIMIT: this app has no Firebase Auth, so rules cannot
-// tell the admin (Towfiqul) from another member. What the rules DO
-// enforce:
-//   - Anyone who knows a workspace ID can read/write that workspace
-//     (the 6-character access key is the gate — keep it private).
-//   - Deletes are denied everywhere through the API: a member cannot
-//     delete a person or loan even by calling Firestore directly.
-//     Admin deletes stay local-only for now.
-//   - Basic shape validation on writes (loan amounts must be a
-//     positive integer in Taka, required fields must be strings).
-// The UI hides the Delete button for non-admins (Workspace.canDelete);
-// that is convenience, not enforcement — these rules are.
-// True per-member delete enforcement needs Firebase Auth (follow-up:
-// anonymous or email auth per member, then `allow delete: if
-// request.auth.token.name == resource.data.adminName` style checks).
+// Model:
+//   users/{uid}                                  own profile only
+//   inviteKeys/{key}                             {workspaceId, adminUid}
+//   workspaces/{id}                              {name, kind, inviteKey,
+//     adminUid, members: {uid: {name, role, joinedAt}}, memberUids}
+//   workspaces/{id}/persons/{personId}           public fields
+//   workspaces/{id}/persons/{personId}/private/details
+//                                                ADMIN-ONLY private fields
+//   workspaces/{id}/loans/{loanId}
+//   workspaces/{id}/activity/{eventId}
+//   workspaces/{id}/members/{uid}                FCM targets
+//
+// Guarantees:
+//   - Nothing is readable or writable signed-out. The site link
+//     alone reveals no data.
+//   - Workspace data: members only. Deletes: admin only.
+//   - Borrower private details (phone, address, witness, socials):
+//     admin only, read and write.
+//   - Joining by invite key: an authenticated user who knows the
+//     key may add ONLY themselves as a member; nothing else about
+//     the workspace may change in that write.
+//   - Shape validation on person/loan/activity writes.
 
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    match /workspaces/{workspaceId} {
-      // The workspace document itself (name, access key, members).
-      allow read, create, update: if true;
-      allow delete: if false;
+    function signedIn() {
+      return request.auth != null;
+    }
 
+    function workspaceDoc(workspaceId) {
+      return get(/databases/$(database)/documents/workspaces/$(workspaceId)).data;
+    }
+
+    function isMember(workspaceId) {
+      return signedIn()
+        && request.auth.uid in workspaceDoc(workspaceId).memberUids;
+    }
+
+    function isAdmin(workspaceId) {
+      return signedIn()
+        && workspaceDoc(workspaceId).adminUid == request.auth.uid;
+    }
+
+    // Own profile: only the owner.
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Invite-key lookup: any signed-in user may GET one key doc
+    // (to find the workspace to join), never list them. Only the
+    // workspace admin creates/updates/deletes their key doc, and
+    // the workspaceId it points at must be theirs.
+    match /inviteKeys/{key} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.adminUid == request.auth.uid
+        && request.resource.data.workspaceId is string
+        && isAdmin(request.resource.data.workspaceId);
+      allow update, delete: if signedIn()
+        && resource.data.adminUid == request.auth.uid;
+    }
+
+    match /workspaces/{workspaceId} {
+      // Members read their workspace. "My workspaces" is an
+      // array-contains query on memberUids, which this proves.
+      allow read: if signedIn()
+        && request.auth.uid in resource.data.memberUids;
+
+      // Create: creator is admin and sole initial member.
+      allow create: if signedIn()
+        && request.resource.data.adminUid == request.auth.uid
+        && request.resource.data.memberUids == [request.auth.uid]
+        && request.resource.data.members[request.auth.uid].role == 'admin'
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.kind in ['personal', 'group'];
+
+      // Update: admin manages members/name; a non-member may join
+      // by adding ONLY themselves as 'member' (invite-key flow);
+      // a member may update only their own member entry (name
+      // mirror) or remove themselves (leave).
+      allow update: if signedIn() && (
+        resource.data.adminUid == request.auth.uid
+        || (
+          !(request.auth.uid in resource.data.memberUids)
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['members', 'memberUids'])
+          && request.resource.data.members.diff(resource.data.members)
+               .affectedKeys().hasOnly([request.auth.uid])
+          && request.resource.data.members[request.auth.uid].role == 'member'
+          && request.resource.data.memberUids.hasAll(resource.data.memberUids)
+          && request.resource.data.memberUids.size()
+               == resource.data.memberUids.size() + 1
+          && request.auth.uid in request.resource.data.memberUids
+        )
+        || (
+          request.auth.uid in resource.data.memberUids
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['members', 'memberUids'])
+          && request.resource.data.members.diff(resource.data.members)
+               .affectedKeys().hasOnly([request.auth.uid])
+          && (
+            // leave: own entry removed, uid dropped
+            (!(request.auth.uid in request.resource.data.members)
+             && !(request.auth.uid in request.resource.data.memberUids))
+            // name mirror: role unchanged, still a member
+            || (request.resource.data.members[request.auth.uid].role
+                  == resource.data.members[request.auth.uid].role
+                && request.resource.data.memberUids
+                     == resource.data.memberUids)
+          )
+        )
+      );
+
+      // Workspace deletion: admin only (also used to clean up an
+      // invite-key collision during group creation).
+      allow delete: if signedIn()
+        && resource.data.adminUid == request.auth.uid;
+
+      // Public person fields: members read/write, admin deletes.
+      // Private fields must NOT be written here.
       match /persons/{personId} {
-        allow read: if true;
-        allow create, update: if request.resource.data.id is string
+        allow read: if isMember(workspaceId);
+        allow create, update: if isMember(workspaceId)
+          && request.resource.data.id is string
           && request.resource.data.name is string
-          && request.resource.data.name.size() > 0;
-        allow delete: if false;
+          && request.resource.data.name.size() > 0
+          && !request.resource.data.keys().hasAny(
+               ['phone', 'fatherOrHusbandName', 'witnessName',
+                'witnessPhone', 'presentAddress', 'permanentAddress',
+                'whatsapp', 'messenger', 'telegram']);
+        allow delete: if isAdmin(workspaceId);
+
+        // Private borrower details: ADMIN ONLY, read and write.
+        match /private/{docId} {
+          allow read, write: if isAdmin(workspaceId);
+        }
       }
 
       match /loans/{loanId} {
-        allow read: if true;
-        allow create, update: if request.resource.data.amountTaka is int
+        allow read: if isMember(workspaceId);
+        allow create, update: if isMember(workspaceId)
+          && request.resource.data.amountTaka is int
           && request.resource.data.amountTaka > 0
           && request.resource.data.personId is string
           && request.resource.data.id is string;
-        allow delete: if false;
+        allow delete: if isAdmin(workspaceId);
       }
 
       match /activity/{eventId} {
-        allow read: if true;
-        allow create, update: if request.resource.data.actorName is string
+        allow read: if isMember(workspaceId);
+        allow create, update: if isMember(workspaceId)
+          && request.resource.data.actorName is string
           && request.resource.data.action is string;
-        allow delete: if false;
+        allow delete: if isAdmin(workspaceId);
       }
 
-      match /members/{memberId} {
-        // FCM registration targets (Task 21).
-        allow read, create, update: if true;
-        allow delete: if false;
+      // FCM registration targets: a member writes only their own.
+      match /members/{memberUid} {
+        allow read: if isMember(workspaceId);
+        allow create, update: if isMember(workspaceId)
+          && request.auth.uid == memberUid;
+        allow delete: if isAdmin(workspaceId)
+          || request.auth.uid == memberUid;
       }
     }
   }
