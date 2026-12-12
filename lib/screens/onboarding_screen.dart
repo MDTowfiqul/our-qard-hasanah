@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import '../widgets/qard_components.dart';
 
 /// Onboarding, shown once on first launch (flag in SharedPreferences).
 /// Three flat-colour placeholder panels with original copy — no copied
@@ -25,9 +26,17 @@ class OnboardingScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'কর্যে হাসানায় স্বাগতম',
-            style: Theme.of(context).textTheme.titleLarge,
+          Row(
+            children: [
+              const QardLogo(size: 44),
+              const SizedBox(width: QardSpacing.item),
+              Expanded(
+                child: Text(
+                  'কর্যে হাসানায় স্বাগতম',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: QardSpacing.item),
           _point(context, Icons.edit_note_outlined,

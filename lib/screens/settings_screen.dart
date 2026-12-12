@@ -34,6 +34,36 @@ class SettingsScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
+        // Brand header: logo + name + tagline (HisabBoi "More" style).
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                const QardLogo(size: 52),
+                const SizedBox(width: QardSpacing.item),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'কর্যে হাসানা',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      Text(
+                        'সুদমুক্ত ঋণের হিসাব',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: scheme.onSurface.withAlpha(153),
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: QardSpacing.section),
         const QardSectionHeader('থিম'),
         SegmentedButton<ThemeMode>(
           segments: const [

@@ -8,7 +8,8 @@ import '../widgets/qard_components.dart';
 
 /// লেনদেনের ইতিহাস: chronological list (newest first) of events
 /// derived from loans via [HistoryEvent.fromLoan], followed by the
-/// recorded Notion history titles under 'আগের লেনদেন'.
+/// recorded Notion history titles under 'আগের লেনদেন'. Rows are
+/// HisabBoi transaction rows inside one white card per section.
 class HistoryScreen extends StatelessWidget {
   const HistoryScreen({
     super.key,
@@ -29,74 +30,66 @@ class HistoryScreen extends StatelessWidget {
     }
     events.sort((a, b) => b.date.compareTo(a.date));
     final oldTitles = seedHistoryTitles();
-
-    // One virtualized list: header + events + header + old titles.
-    // itemCount: 1 header + events + 1 header + old titles.
-    final itemCount = 1 + events.length + 1 + oldTitles.length;
     final scheme = Theme.of(context).colorScheme;
 
-    return ListView.builder(
+    return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-      itemCount: itemCount,
-      itemBuilder: (context, i) {
-        if (i == 0) {
-          return const Padding(
-            padding: EdgeInsets.only(bottom: 8),
-            child: QardSectionHeader('লেনদেনের ইতিহাস'),
-          );
-        }
-        final eventIndex = i - 1;
-        if (eventIndex < events.length) {
-          final event = events[eventIndex];
-          final repaid = event.kind == 'repaid';
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Card(
-              child: ListTile(
-                leading: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: (repaid ? QardColors.tickGreen : scheme.primary)
-                        .withAlpha(38),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Icon(
-                    repaid ? Icons.undo : Icons.north_east,
-                    color:
-                        repaid ? QardColors.tickGreen : scheme.primary,
-                  ),
-                ),
-                title: Text(event.title),
-                subtitle: Text(event.date),
-                trailing: Text(
-                  formatTaka(event.amountTaka),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: scheme.onSurface,
-                      ),
-                ),
+      children: [
+        QardScreenHeader(
+          title: 'ইতিহাস',
+          subtitle: '${events.length}টি লেনদেন',
+        ),
+        const SizedBox(height: QardSpacing.item),
+        const QardSectionHeader('লেনদেনের ইতিহাস'),
+        if (events.isEmpty)
+          const QardLedger(
+            children: [
+              QardEmptyState(
+                icon: Icons.history_outlined,
+                message: 'কোনো লেনদেন নেই',
               ),
-            ),
-          );
-        }
-        final afterEvents = eventIndex - events.length;
-        if (afterEvents == 0) {
-          return const Padding(
-            padding: EdgeInsets.only(top: 16, bottom: 8),
-            child: QardSectionHeader('আগের লেনদেন'),
-          );
-        }
-        final title = oldTitles[afterEvents - 1];
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Card(
-            child: ListTile(
-              leading: const Icon(Icons.history_outlined),
-              title: Text(title),
-            ),
+            ],
+          )
+        else
+          QardLedger(
+            children: [
+              for (final event in events)
+                ListTile(
+                  leading: TintedIconSquare(
+                    icon: event.kind == 'repaid'
+                        ? Icons.undo
+                        : Icons.north_east,
+                    color: event.kind == 'repaid'
+                        ? QardColors.emerald
+                        : QardColors.warning,
+                    size: 44,
+                  ),
+                  title: Text(event.title),
+                  subtitle: Text(event.date),
+                  trailing: Text(
+                    formatTaka(event.amountTaka),
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: event.kind == 'repaid'
+                              ? QardColors.emerald
+                              : scheme.onSurface,
+                        ),
+                  ),
+                ),
+            ],
           ),
-        );
-      },
+        const SizedBox(height: QardSpacing.section),
+        const QardSectionHeader('আগের লেনদেন'),
+        QardLedger(
+          children: [
+            for (final title in oldTitles)
+              ListTile(
+                leading: const TintedIconSquare(
+                    icon: Icons.history_outlined, size: 44),
+                title: Text(title),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

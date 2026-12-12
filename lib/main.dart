@@ -316,111 +316,88 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
     );
   }
 
-  Future<void> _showAddChoice() async {
+  Future<void> _addBorrower() async {
     final store = _store;
     final navContext = _navigatorKey.currentContext;
     if (store == null || navContext == null) return;
-    final choice = await showModalBottomSheet<String>(
+    final person = await showBorrowerDialog(navContext, null);
+    if (!mounted || !navContext.mounted) return;
+    if (person != null) {
+      store.upsertPerson(person);
+      store.appendActivity(ActivityEvent(
+        id: 'e-${person.id}-${DateTime.now().millisecondsSinceEpoch}',
+        actorName: 'You',
+        action: 'added borrower',
+        personId: person.id,
+        amountTaka: 0,
+        at: DateTime.now(),
+        personLabel: person.name,
+      ));
+      await _refresh();
+      await SyncService.queuePerson(person);
+    }
+  }
+
+  Future<void> _addLoan() async {
+    final store = _store;
+    final navContext = _navigatorKey.currentContext;
+    if (store == null || navContext == null) return;
+    final borrowers =
+        store.persons.where((p) => p.isBorrower).toList(growable: false);
+    final person = await showModalBottomSheet<Person>(
       context: navContext,
+      isScrollControlled: true,
       builder: (context) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SheetHeader(title: 'যোগ করুন'),
-            ListTile(
-              leading: const Icon(Icons.person_add_outlined),
-              title: const Text('নতুন ঋণ গ্রহণকারী'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.pop(context, 'borrower'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.add_circle_outline),
-              title: const Text('ঋণ যোগ করুন'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.pop(context, 'loan'),
+            const SheetHeader(title: 'কার জন্য ঋণ?'),
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: borrowers.length,
+                itemBuilder: (context, i) {
+                  final p = borrowers[i];
+                  return ListTile(
+                    leading: PersonAvatar(p.name),
+                    title: Text(p.name),
+                    subtitle: Text(p.ordinalLabel),
+                    onTap: () => Navigator.pop(context, p),
+                  );
+                },
+              ),
             ),
           ],
         ),
       ),
     );
     if (!mounted || !navContext.mounted) return;
-    if (choice == 'borrower') {
-      final person = await showBorrowerDialog(navContext, null);
-      if (!mounted || !navContext.mounted) return;
-      if (person != null) {
-        store.upsertPerson(person);
-        store.appendActivity(ActivityEvent(
-          id: 'e-${person.id}-${DateTime.now().millisecondsSinceEpoch}',
-          actorName: 'You',
-          action: 'added borrower',
-          personId: person.id,
-          amountTaka: 0,
-          at: DateTime.now(),
-          personLabel: person.name,
-        ));
-        await _refresh();
-        await SyncService.queuePerson(person);
-      }
-    } else if (choice == 'loan') {
-      final borrowers =
-          store.persons.where((p) => p.isBorrower).toList(growable: false);
-      final person = await showModalBottomSheet<Person>(
-        context: navContext,
-        isScrollControlled: true,
-        builder: (context) => Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SheetHeader(title: 'কার জন্য ঋণ?'),
-              Flexible(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: borrowers.length,
-                  itemBuilder: (context, i) {
-                    final p = borrowers[i];
-                    return ListTile(
-                      leading: PersonAvatar(p.name),
-                      title: Text(p.name),
-                      subtitle: Text(p.ordinalLabel),
-                      onTap: () => Navigator.pop(context, p),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
+    if (person != null) {
+      final count = store.loans
+          .where((l) => l.personId == person.id && l.kind == 'borrow')
+          .length;
+      final loan = await showLoanDialog(
+        navContext,
+        person.id,
+        null,
+        ordinal: loanOrdinal(count + 1),
       );
       if (!mounted || !navContext.mounted) return;
-      if (person != null) {
-        final count = store.loans
-            .where((l) => l.personId == person.id && l.kind == 'borrow')
-            .length;
-        final loan = await showLoanDialog(
-          navContext,
-          person.id,
-          null,
-          ordinal: loanOrdinal(count + 1),
-        );
-        if (!mounted || !navContext.mounted) return;
-        if (loan != null) {
-          store.upsertLoan(loan);
-          store.appendActivity(ActivityEvent(
-            id: 'e-${loan.id}-${DateTime.now().millisecondsSinceEpoch}',
-            actorName: 'You',
-            action: 'added loan',
-            personId: person.id,
-            amountTaka: loan.amountTaka,
-            at: DateTime.now(),
-            personLabel: person.ordinalLabel,
-          ));
-          await _refresh();
-          await SyncService.queueLoan(loan);
-        }
+      if (loan != null) {
+        store.upsertLoan(loan);
+        store.appendActivity(ActivityEvent(
+          id: 'e-${loan.id}-${DateTime.now().millisecondsSinceEpoch}',
+          actorName: 'You',
+          action: 'added loan',
+          personId: person.id,
+          amountTaka: loan.amountTaka,
+          at: DateTime.now(),
+          personLabel: person.ordinalLabel,
+        ));
+        await _refresh();
+        await SyncService.queueLoan(loan);
       }
     }
   }
@@ -433,61 +410,172 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
       theme: QardTheme.light(),
       darkTheme: QardTheme.dark(),
       themeMode: _themeMode,
-      home: Scaffold(
-        appBar: AppBar(
-          title: const Text('কর্যে হাসানা'),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.settings_outlined),
-              tooltip: 'সেটিংস',
-              onPressed: _loading || _store == null ? null : _openSettings,
-            ),
-          ],
-        ),
-        body: _loading || _store == null
-            ? const Center(child: CircularProgressIndicator())
-            : _body(_store!),
-        floatingActionButton: _loading || _store == null
-            ? null
-            : FloatingActionButton(
-                onPressed: _showAddChoice,
-                tooltip: 'যোগ করুন',
-                child: const Icon(Icons.add, size: 30),
-              ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-        bottomNavigationBar: _loading || _store == null
-            ? null
-            : NavigationBar(
-                selectedIndex: _tab,
-                onDestinationSelected: (i) => setState(() => _tab = i),
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.home_outlined),
-                    selectedIcon: Icon(Icons.home),
-                    label: 'হোম',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.people_outlined),
-                    selectedIcon: Icon(Icons.people),
-                    label: 'ঋণ গ্রহণকারী',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.handshake_outlined),
-                    selectedIcon: Icon(Icons.handshake),
-                    label: 'ঋণ প্রদানকারী',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.history_outlined),
-                    selectedIcon: Icon(Icons.history),
-                    label: 'ইতিহাস',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.notifications_outlined),
-                    selectedIcon: Icon(Icons.notifications),
-                    label: 'Activity',
+      home: Builder(
+        builder: (context) {
+          final scheme = Theme.of(context).colorScheme;
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+          return Scaffold(
+            // HisabBoi top bar: logo mark + name, workspace pill,
+            // theme toggle, avatar square (opens settings).
+            appBar: AppBar(
+              titleSpacing: 16,
+              title: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  QardLogo(size: 34),
+                  SizedBox(width: 9),
+                  // Scale-to-fit: at 360px the workspace pill + toggle
+                  // + avatar leave a narrow title slot.
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text('কর্যে হাসানা'),
+                    ),
                   ),
                 ],
               ),
+              actions: [
+                _workspacePill(context),
+                IconButton(
+                  icon: Icon(isDark
+                      ? Icons.light_mode_outlined
+                      : Icons.dark_mode_outlined),
+                  tooltip: isDark ? 'লাইট থিম' : 'ডার্ক থিম',
+                  onPressed: () =>
+                      _setTheme(isDark ? ThemeMode.light : ThemeMode.dark),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Tooltip(
+                    message: 'সেটিংস',
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap:
+                          _loading || _store == null ? null : _openSettings,
+                      child: Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: scheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          SyncService.currentMemberName.isEmpty
+                              ? 'ত'
+                              : SyncService.currentMemberName[0],
+                          style: TextStyle(
+                            fontFamily: QardFonts.serif,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 17,
+                            color: scheme.onPrimaryContainer,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            body: _loading || _store == null
+                ? const Center(child: CircularProgressIndicator())
+                : _body(_store!),
+            floatingActionButton: _loading || _store == null
+                ? null
+                : QardSpeedDial(
+                    actions: [
+                      QardDialAction(
+                        icon: Icons.person_add_outlined,
+                        label: 'নতুন ঋণ গ্রহণকারী',
+                        onTap: _addBorrower,
+                      ),
+                      QardDialAction(
+                        icon: Icons.add_circle_outline,
+                        label: 'ঋণ যোগ করুন',
+                        onTap: _addLoan,
+                      ),
+                    ],
+                  ),
+            floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+            bottomNavigationBar: _loading || _store == null
+                ? null
+                : NavigationBar(
+                    selectedIndex: _tab,
+                    onDestinationSelected: (i) => setState(() => _tab = i),
+                    destinations: const [
+                      NavigationDestination(
+                        icon: Icon(Icons.home_outlined),
+                        selectedIcon: Icon(Icons.home),
+                        label: 'হোম',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.people_outlined),
+                        selectedIcon: Icon(Icons.people),
+                        label: 'ঋণগ্রহীতা',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.handshake_outlined),
+                        selectedIcon: Icon(Icons.handshake),
+                        label: 'ঋণদাতা',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.history_outlined),
+                        selectedIcon: Icon(Icons.history),
+                        label: 'ইতিহাস',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.notifications_outlined),
+                        selectedIcon: Icon(Icons.notifications),
+                        label: 'কার্যকলাপ',
+                      ),
+                    ],
+                  ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// Workspace switcher pill (HisabBoi pattern). Shows sync state;
+  /// tapping opens settings where the workspace is managed. The
+  /// label deliberately avoids the app name (title already shows it).
+  Widget _workspacePill(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final joined = _workspace != null;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Material(
+        color: scheme.surfaceContainerLowest,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(999),
+          side: BorderSide(color: scheme.outlineVariant.withAlpha(140)),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: _loading || _store == null ? null : _openSettings,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  joined ? Icons.group_outlined : Icons.phone_android_outlined,
+                  size: 15,
+                  color: scheme.primary,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  joined ? 'ওয়ার্কস্পেস' : 'লোকাল',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -499,6 +587,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
           persons: store.persons,
           loans: store.loans,
           onOpenPerson: _openBorrower,
+          onAddBorrower: _addBorrower,
         );
       case 2:
         return LendersScreen(
@@ -523,6 +612,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
               child: HomeScreen(
                 persons: store.persons,
                 loans: store.loans,
+                memberName: SyncService.currentMemberName,
                 onOpenPerson: _openBorrower,
                 onOpenPrinciples: _openPrinciples,
               ),

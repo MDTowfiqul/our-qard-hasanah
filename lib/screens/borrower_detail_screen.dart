@@ -139,10 +139,7 @@ class BorrowerDetailScreen extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'ঋণ ইতিহাস',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
+              const QardSectionHeader('ঋণ ইতিহাস'),
               FilledButton.icon(
                 onPressed: () async {
                   final saved = await showLoanDialog(
@@ -153,17 +150,21 @@ class BorrowerDetailScreen extends StatelessWidget {
                   );
                   if (saved != null) onSaveLoan(saved);
                 },
-                icon: const Icon(Icons.add),
-                label: const Text('ঋণ যোগ করুন'),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('যোগ করুন'),
               ),
             ],
           ),
-          const SizedBox(height: QardSpacing.item),
+          const SizedBox(height: QardSpacing.tight),
           if (myLoans.isEmpty)
-            const QardEmptyState(
-              icon: Icons.receipt_long_outlined,
-              message: 'কোনো ঋণ নেই',
-              submessage: 'প্রথম ঋণটি যোগ করুন',
+            const QardLedger(
+              children: [
+                QardEmptyState(
+                  icon: Icons.receipt_long_outlined,
+                  message: 'কোনো ঋণ নেই',
+                  submessage: 'প্রথম ঋণটি যোগ করুন',
+                ),
+              ],
             )
           else
             QardLedger(
@@ -178,37 +179,49 @@ class BorrowerDetailScreen extends StatelessWidget {
   }
 
   Widget _loanTile(BuildContext context, Loan loan) {
-    final scheme = Theme.of(context).colorScheme;
+    // HisabBoi transaction row: tinted icon square, ordinal title,
+    // date lines, colored amount on the right. Red only when the
+    // loan is overdue and unpaid; emerald once repaid.
+    final promised =
+        loan.promisedDate == null ? null : DateTime.tryParse(loan.promisedDate!);
+    final today = DateTime.now();
+    final overdue = !loan.isRepaid &&
+        promised != null &&
+        promised.isBefore(DateTime(today.year, today.month, today.day));
+    final accent = loan.isRepaid
+        ? QardColors.emerald
+        : (overdue ? QardColors.danger : QardColors.warning);
     final lines = <String>[
-      formatTaka(loan.amountTaka),
       'ঋণ গ্রহণের তারিখ: ${loan.date}',
       'ঋণ পরিশোধের ওয়াদা বন্ধ তারিখ: ${loan.promisedDate ?? '—'}',
       'ঋণ পরিশোধের তারিখ: ${loan.actualRepaymentDate ?? '—'}',
       if (loan.note.isNotEmpty) 'মন্তব্য: ${loan.note}',
     ];
     return ListTile(
-      leading: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: (loan.isRepaid ? QardColors.tickGreen : scheme.primary)
-              .withAlpha(38),
-          borderRadius: BorderRadius.circular(11),
-        ),
-        child: Icon(
-          loan.isRepaid ? Icons.check : Icons.schedule,
-          color: loan.isRepaid ? QardColors.tickGreen : scheme.primary,
-        ),
+      leading: TintedIconSquare(
+        icon: loan.isRepaid ? Icons.check : Icons.schedule,
+        color: accent,
+        size: 44,
       ),
       title: Text(loan.ordinal),
       subtitle: Text(lines.join('\n')),
       isThreeLine: true,
-      trailing: canDelete
-          ? IconButton(
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            formatTaka(loan.amountTaka),
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: accent,
+                ),
+          ),
+          if (canDelete)
+            IconButton(
               icon: const Icon(Icons.delete_outline),
               onPressed: () => onDeleteLoan(loan),
-            )
-          : null,
+            ),
+        ],
+      ),
       onTap: () async {
         final saved = await showLoanDialog(context, person.id, loan);
         if (saved != null) onSaveLoan(saved);
