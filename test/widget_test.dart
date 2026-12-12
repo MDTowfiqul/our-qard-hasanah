@@ -15,13 +15,21 @@ void main() {
     expect(find.text('কর্যে হাসানা'), findsOneWidget);
   });
 
-  testWidgets('home uses the teal seed theme, not Our OS dark green',
-      (tester) async {
+  testWidgets('home uses the emerald HisabBoi theme', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const QardHasanahApp());
     await tester.pumpAndSettle();
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
-    expect(app.theme?.colorScheme.primary, QardColors.teal);
+    expect(app.theme?.colorScheme.primary, QardColors.emerald);
+  });
+
+  testWidgets('bottom nav shows Bengali labels', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const QardHasanahApp());
+    await tester.pumpAndSettle();
+    for (final label in ['হোম', 'ঋণগ্রহীতা', 'ঋণদাতা', 'ইতিহাস', 'কার্যকলাপ']) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
   });
 
   testWidgets('home shows totals in Taka and the overdue list',
@@ -158,7 +166,8 @@ void main() {
     expect(find.textContaining('Light'), findsOneWidget);
   });
 
-  testWidgets('nav fits a 360px phone without overflow', (tester) async {
+  testWidgets('nav fits a 360px phone without overflow, labels visible',
+      (tester) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1.0;
@@ -166,6 +175,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const QardHasanahApp());
     await tester.pumpAndSettle();
+    // Bengali labels are visible (HisabBoi) and must fit 360px.
+    for (final label in ['হোম', 'ঋণগ্রহীতা', 'ঋণদাতা', 'ইতিহাস', 'কার্যকলাপ']) {
+      expect(find.text(label), findsWidgets, reason: label);
+    }
     // Select each tab in turn; a long label overflowing the narrow
     // nav bar surfaces as a RenderFlex error.
     await tester.tap(find.byIcon(Icons.people_outlined));
@@ -181,7 +194,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('add button opens the add sheet', (tester) async {
+  testWidgets('add button expands the speed dial', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const QardHasanahApp());
     await tester.pumpAndSettle();

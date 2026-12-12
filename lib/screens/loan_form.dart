@@ -53,6 +53,7 @@ Future<DateTime?> _pickDate(BuildContext context, DateTime initial) =>
 /// slide up as sheets, never as centered dialogs). Draggable, scrolls
 /// above the keyboard, full-width primary action at the bottom.
 Widget _sheetScaffold({
+  required BuildContext context,
   required String title,
   String? subtitle,
   required List<Widget> fields,
@@ -78,7 +79,8 @@ Widget _sheetScaffold({
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
                       error,
-                      style: const TextStyle(color: Colors.red),
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.error),
                     ),
                   ),
               ],
@@ -168,6 +170,7 @@ Future<Person?> showBorrowerDialog(BuildContext context, Person? existing) {
           bottom: MediaQuery.of(context).viewInsets.bottom,
         ),
         child: _sheetScaffold(
+          context: context,
           title: existing == null
               ? 'নতুন ঋণ গ্রহণকারী'
               : 'ঋণ গ্রহণকারী সম্পাদনা',
@@ -287,6 +290,7 @@ Future<Loan?> showLoanDialog(
           bottom: MediaQuery.of(context).viewInsets.bottom,
         ),
         child: _sheetScaffold(
+          context: context,
           title: existing == null ? 'নতুন ঋণ' : 'ঋণ সম্পাদনা',
           fields: [
             TextField(
