@@ -72,15 +72,10 @@ jobs:
           s = s.replace(old, new, 1)
           open(p, 'w').write(s)
           rules = """
-          -keep class io.flutter.** { *; }
           -dontwarn io.flutter.**
-          -keep class com.google.firebase.** { *; }
-          -keep class com.google.android.gms.** { *; }
           -dontwarn com.google.firebase.**
           -dontwarn com.google.android.gms.**
-          -keep class kotlin.** { *; }
           -dontwarn kotlin.**
-          -keep class androidx.credentials.** { *; }
           -dontwarn androidx.credentials.**
           """
           open('app/android/app/proguard-rules.pro', 'w').write(rules)
