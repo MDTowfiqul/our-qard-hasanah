@@ -61,12 +61,35 @@ jobs:
           open(p, 'w').write(s)
           print('signing config patched')
           PYEOF
+      - name: Enable R8 shrinking
+        run: |
+          python3 - <<'PYEOF'
+          p = 'app/android/app/build.gradle.kts'
+          s = open(p).read()
+          old = 'signingConfig = signingConfigs.getByName("release")'
+          new = old + '\n            isMinifyEnabled = true\n            isShrinkResources = true\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")'
+          assert old in s and 'isMinifyEnabled' not in s
+          s = s.replace(old, new, 1)
+          open(p, 'w').write(s)
+          rules = """
+          -keep class io.flutter.** { *; }
+          -dontwarn io.flutter.**
+          -keep class com.google.firebase.** { *; }
+          -keep class com.google.android.gms.** { *; }
+          -dontwarn com.google.firebase.**
+          -dontwarn com.google.android.gms.**
+          -keep class kotlin.** { *; }
+          -dontwarn kotlin.**
+          -keep class androidx.credentials.** { *; }
+          -dontwarn androidx.credentials.**
+          """
+          open('app/android/app/proguard-rules.pro', 'w').write(rules)
+          print('R8 enabled')
+          PYEOF
       - name: Fetch Bengali fonts and generate logo/icons
         shell: bash
         run: |
           mkdir -p assets/fonts
-          curl -fsSL "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notoserifbengali/NotoSerifBengali%5Bwdth%2Cwght%5D.ttf" -o assets/fonts/NotoSerifBengali.ttf
-          curl -fsSL "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosansbengali/NotoSansBengali%5Bwdth%2Cwght%5D.ttf" -o assets/fonts/NotoSansBengali.ttf
           PY=$(command -v python3 || command -v python)
           $PY tools/decode_assets.py
           cp -r assets app/assets
@@ -79,7 +102,7 @@ jobs:
           flutter test
           flutter build web --release --base-href /our-qard-hasanah/
           cp -r ../landing build/web/landing          
-          flutter build apk --release
+          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --split-debug-info=build/debug-info
       - uses: actions/upload-artifact@v4
         with:
           name: qard-hasanah-web
@@ -87,7 +110,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: qard-hasanah-apk
-          path: app/build/app/outputs/flutter-apk/app-release.apk
+          path: |
+              app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+              app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
 
   deploy-pages:
     needs: web-and-android
@@ -136,8 +161,6 @@ jobs:
         shell: bash
         run: |
           mkdir -p assets/fonts
-          curl -fsSL "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notoserifbengali/NotoSerifBengali%5Bwdth%2Cwght%5D.ttf" -o assets/fonts/NotoSerifBengali.ttf
-          curl -fsSL "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosansbengali/NotoSansBengali%5Bwdth%2Cwght%5D.ttf" -o assets/fonts/NotoSansBengali.ttf
           PY=$(command -v python3 || command -v python)
           $PY tools/decode_assets.py
           cp -r assets app/assets
@@ -170,8 +193,6 @@ jobs:
         shell: bash
         run: |
           mkdir -p assets/fonts
-          curl -fsSL "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notoserifbengali/NotoSerifBengali%5Bwdth%2Cwght%5D.ttf" -o assets/fonts/NotoSerifBengali.ttf
-          curl -fsSL "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosansbengali/NotoSansBengali%5Bwdth%2Cwght%5D.ttf" -o assets/fonts/NotoSansBengali.ttf
           PY=$(command -v python3 || command -v python)
           $PY tools/decode_assets.py
           cp -r assets app/assets
