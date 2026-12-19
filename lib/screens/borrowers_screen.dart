@@ -67,7 +67,7 @@ class _BorrowersScreenState extends State<BorrowersScreen> {
           title: t('Borrowers', 'ঋণগ্রহীতা'),
           subtitle: t(
             '${borrowers.length} borrowers',
-            '${borrowers.length} জন ঋণ গ্রহণকারী',
+            '${bnDigits(borrowers.length)} জন ঋণগ্রহীতা',
           ),
           actionLabel: t('Add', 'যোগ করুন'),
           onAction: widget.onAddBorrower,
@@ -112,7 +112,7 @@ class _BorrowersScreenState extends State<BorrowersScreen> {
         TextField(
           controller: _searchController,
           decoration: InputDecoration(
-            hintText: t('Search by name', 'নাম খুঁজুন'),
+            hintText: t('Search by name', 'নাম দিয়ে খুঁজুন'),
             prefixIcon: const Icon(Icons.search),
             suffixIcon: _query.isEmpty
                 ? null
@@ -149,7 +149,7 @@ class _BorrowersScreenState extends State<BorrowersScreen> {
             children: [
               QardEmptyState(
                 icon: Icons.person_search_outlined,
-                message: t('No borrowers found', 'কোনো ঋণ গ্রহণকারী পাওয়া যায়নি'),
+                message: t('No borrowers found', 'কোনো ঋণগ্রহীতা পাওয়া যায়নি'),
                 submessage: t(
                   'Try a different search or filter',
                   'খোঁজ বা ফিল্টার বদলে আবার চেষ্টা করুন',

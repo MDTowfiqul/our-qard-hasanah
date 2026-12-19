@@ -40,7 +40,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _save() async {
     if (_name.text.trim().isEmpty) {
-      setState(() => _error = t('Enter your name', 'নাম লিখুন'));
+      setState(() => _error = t('Enter your name', 'আপনার নাম লিখুন'));
       return;
     }
     setState(() {

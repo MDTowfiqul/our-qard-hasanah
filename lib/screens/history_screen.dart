@@ -42,7 +42,7 @@ class HistoryScreen extends StatelessWidget {
           title: t('History', 'ইতিহাস'),
           subtitle: t(
             '${events.length} transactions',
-            '${events.length}টি লেনদেন',
+            '${bnDigits(events.length)}টি লেনদেন',
           ),
         ),
         const SizedBox(height: QardSpacing.item),
@@ -52,7 +52,7 @@ class HistoryScreen extends StatelessWidget {
             children: [
               QardEmptyState(
                 icon: Icons.history_outlined,
-                message: t('No transactions yet', 'কোনো লেনদেন নেই'),
+                message: t('No transactions yet', 'এখনো কোনো লেনদেন নেই'),
               ),
             ],
           )

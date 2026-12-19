@@ -45,7 +45,7 @@ class OnboardingScreen extends StatelessWidget {
             Icons.edit_note_outlined,
             t(
               'Write loans down — amount, date, promise',
-              'ঋণ লিখে রাখুন — পরিমাণ, তারিখ, ওয়াদা',
+              'ঋণের হিসাব রাখুন — কত টাকা, কবে দেওয়া, কবে ফেরত',
             ),
           ),
           _point(
@@ -53,7 +53,7 @@ class OnboardingScreen extends StatelessWidget {
             Icons.credit_card_outlined,
             t(
               'See overdue loans and cards at a glance',
-              'বকেয়া ও কার্ড এক নজরে দেখুন',
+              'বকেয়া ঋণ ও কার্ড এক নজরে দেখুন',
             ),
           ),
           _point(
@@ -61,7 +61,7 @@ class OnboardingScreen extends StatelessWidget {
             Icons.sync_outlined,
             t(
               'Join a workspace to sync live across devices',
-              'ওয়ার্কস্পেসে যোগ দিলে সব ডিভাইসে লাইভ সিঙ্ক',
+              'দলে যোগ দিলে সব ডিভাইসে একই হিসাব থাকবে',
             ),
           ),
           const SizedBox(height: QardSpacing.item),

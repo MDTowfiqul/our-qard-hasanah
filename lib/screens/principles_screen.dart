@@ -38,7 +38,7 @@ class _PrinciplesScreenState extends State<PrinciplesScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
-        QardSectionHeader(t('Our members', 'আমাদের সদস্যবৃন্দ')),
+        QardSectionHeader(t('Our members', 'আমাদের সদস্যরা')),
         QardLedger(
           children: [
             for (final member in widget.memberNames)
@@ -52,7 +52,7 @@ class _PrinciplesScreenState extends State<PrinciplesScreen> {
         Row(
           children: [
             Expanded(
-              child: QardSectionHeader(t('Principles', 'নীতিমালা')),
+              child: QardSectionHeader(t('Principles', 'মূলনীতি')),
             ),
             if (widget.isAdmin && widget.onSave != null)
               TextButton.icon(
@@ -63,7 +63,7 @@ class _PrinciplesScreenState extends State<PrinciplesScreen> {
                           builder: (_) => Scaffold(
                             appBar: AppBar(
                               title: Text(
-                                t('Edit principles', 'নীতিমালা সম্পাদনা'),
+                                t('Edit principles', 'মূলনীতি সম্পাদনা'),
                               ),
                             ),
                             body: PrinciplesEditScreen(sections: _sections),
@@ -172,7 +172,7 @@ class _PrinciplesEditScreenState extends State<PrinciplesEditScreen> {
           t(
             'Edit the principles for this group. Both languages are '
                 'shown to members according to their language setting.',
-            'এই দলের নীতিমালা সম্পাদনা করুন। সদস্যরা তাদের ভাষা সেটিং অনুযায়ী দুটি ভাষার যেকোনো একটি দেখবেন।',
+            'এই দলের মূলনীতি সম্পাদনা করুন। সদস্যরা তাদের ভাষা সেটিং অনুযায়ী দুটি ভাষার যেকোনো একটি দেখবেন।',
           ),
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
             color: Theme.of(context).colorScheme.onSurface.withAlpha(153),
@@ -187,7 +187,7 @@ class _PrinciplesEditScreenState extends State<PrinciplesEditScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    t('Section ${i + 1}', 'অনুচ্ছেদ ${i + 1}'),
+                    t('Section ${i + 1}', 'অনুচ্ছেদ ${bnDigits(i + 1)}'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 12),
@@ -243,7 +243,7 @@ class _PrinciplesEditScreenState extends State<PrinciplesEditScreen> {
           style: FilledButton.styleFrom(
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),
-          child: Text(t('Save principles', 'নীতিমালা সংরক্ষণ করুন')),
+          child: Text(t('Save principles', 'মূলনীতি সংরক্ষণ করুন')),
         ),
       ],
     );

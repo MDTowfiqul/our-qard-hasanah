@@ -119,24 +119,24 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         ),
         if (!_ws.isPersonal && _ws.inviteKey.isNotEmpty) ...[
           const SizedBox(height: QardSpacing.section),
-          QardSectionHeader(t('Invite key', 'যোগদানের চাবি')),
+          QardSectionHeader(t('Invite key', 'আমন্ত্রণ কোড')),
           QardLedger(
             children: [
               ListTile(
                 leading: const Icon(Icons.key_outlined),
                 title: Text(
-                  '${t('Invite key', 'যোগদানের চাবি')}: ${_ws.inviteKey}',
+                  '${t('Invite key', 'আমন্ত্রণ কোড')}: ${_ws.inviteKey}',
                 ),
                 subtitle: Text(
-                  t('Give this key to new members', 'নতুন সদস্যকে এই চাবিটি দিন'),
+                  t('Give this key to new members', 'নতুন সদস্যদের এই কোডটি দিন'),
                 ),
                 trailing: IconButton(
                   icon: const Icon(Icons.copy_outlined),
-                  tooltip: t('Copy key', 'চাবি কপি করুন'),
+                  tooltip: t('Copy key', 'কোড কপি করুন'),
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: _ws.inviteKey));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(t('Key copied', 'চাবি কপি করা হয়েছে'))),
+                      SnackBar(content: Text(t('Key copied', 'কোড কপি করা হয়েছে'))),
                     );
                   },
                 ),
@@ -144,7 +144,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
               if (_isAdmin)
                 ListTile(
                   leading: const Icon(Icons.refresh_outlined),
-                  title: Text(t('Regenerate key', 'নতুন চাবি তৈরি করুন')),
+                  title: Text(t('Regenerate key', 'নতুন কোড তৈরি করুন')),
                   subtitle: Text(
                     t(
                       'The old key will stop working',
@@ -322,7 +322,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(t('Regenerate key?', 'নতুন চাবি তৈরি করবেন?')),
+        title: Text(t('Regenerate key?', 'নতুন কোড তৈরি করবেন?')),
         content: Text(
           t(
             'The old key will stop working immediately. Members '
@@ -348,7 +348,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       if (key != null && mounted) {
         setState(() => _ws = _ws.copyWith(inviteKey: key));
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t('New key created', 'নতুন চাবি তৈরি হয়েছে'))),
+          SnackBar(content: Text(t('New key created', 'নতুন কোড তৈরি হয়েছে'))),
         );
       }
     });

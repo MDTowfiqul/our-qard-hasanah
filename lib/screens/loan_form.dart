@@ -110,7 +110,7 @@ Widget _sheetScaffold({
             Expanded(
               child: FilledButton(
                 onPressed: onSave,
-                child: Text(t('Save', 'সংরক্ষণ')),
+                child: Text(t('Save', 'সংরক্ষণ করুন')),
               ),
             ),
           ],
@@ -198,10 +198,10 @@ Future<Person?> showBorrowerDialog(
           title: existing == null
               ? (forLender
                     ? t('New lender', 'নতুন ঋণদাতা')
-                    : t('New borrower', 'নতুন ঋণ গ্রহণকারী'))
+                    : t('New borrower', 'নতুন ঋণগ্রহীতা'))
               : (forLender
                     ? t('Edit lender', 'ঋণদাতা সম্পাদনা')
-                    : t('Edit borrower', 'ঋণ গ্রহণকারী সম্পাদনা')),
+                    : t('Edit borrower', 'ঋণগ্রহীতা সম্পাদনা')),
           fields: [
             TextField(
               controller: name,
@@ -252,7 +252,7 @@ Future<Person?> showBorrowerDialog(
                 decoration: InputDecoration(
                   labelText: forLender
                       ? t('Mobile number', 'মোবাইল নম্বর')
-                      : t('Borrower mobile number', 'ঋণ গ্রহনকারীর মোবাইল নম্বর'),
+                      : t('Borrower mobile number', 'ঋণগ্রহীতার মোবাইল নম্বর'),
                 ),
               ),
               TextField(
@@ -359,7 +359,7 @@ Future<Person?> showBorrowerDialog(
 }
 
 /// Add/edit loan sheet. Collects the loan half of the registration
-/// fields: ঋণের পরিমাণ, ঋণ গ্রহনের তারিখ, ঋণ পরিশোধের তারিখ
+/// fields: ঋণের পরিমাণ, ঋণ গ্রহণের তারিখ, ঋণ পরিশোধের তারিখ
 /// (promised), plus মন্তব্য and the actual repayment date when editing.
 /// For `kind == 'lend'` only amount + given date are shown.
 Future<Loan?> showLoanDialog(
@@ -411,7 +411,7 @@ Future<Loan?> showLoanDialog(
               controller: taken,
               label: isLend
                   ? t('Date given', 'ঋণ প্রদানের তারিখ')
-                  : t('Date taken', 'ঋণ গ্রহনের তারিখ'),
+                  : t('Date taken', 'ঋণ গ্রহণের তারিখ'),
               refresh: () => setState(() {}),
             ),
             if (!isLend)

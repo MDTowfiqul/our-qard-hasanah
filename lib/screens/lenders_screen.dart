@@ -37,7 +37,7 @@ class LendersScreen extends StatelessWidget {
           title: t('Lenders', 'ঋণদাতা'),
           subtitle: t(
             '${lenders.length} management members',
-            '${lenders.length} জন পরিচালনা সদস্য',
+            '${bnDigits(lenders.length)} জন সদস্য',
           ),
           actionLabel: t('Add', 'যোগ করুন'),
           onAction: onAddLender,
@@ -65,8 +65,8 @@ class LendersScreen extends StatelessWidget {
             const SizedBox(width: QardSpacing.tight),
             Expanded(
               child: QardSummaryCard(
-                label: t('Loans', 'ঋণ সংখ্যা'),
-                value: t('${summary.loanCount} times', '${summary.loanCount} বার'),
+                label: t('Loans', 'ঋণের সংখ্যা'),
+                value: t('${summary.loanCount} times', '${bnDigits(summary.loanCount)} বার'),
                 icon: Icons.receipt_long_outlined,
               ),
             ),
@@ -78,7 +78,7 @@ class LendersScreen extends StatelessWidget {
             if (lenders.isEmpty)
               QardEmptyState(
                 icon: Icons.handshake_outlined,
-                message: t('No lenders yet', 'কোনো ঋণদাতা নেই'),
+                message: t('No lenders yet', 'এখনো কোনো ঋণদাতা নেই'),
                 submessage: t('Add the first lender', 'প্রথম ঋণদাতা যোগ করুন'),
               ),
             for (final person in lenders)
@@ -184,7 +184,7 @@ class LenderDetailScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ProfileRow(
-                    label: t('Lender', 'ঋণ প্রদানকারী'),
+                    label: t('Lender', 'ঋণদাতা'),
                     value: person.ordinalLabel,
                   ),
                   ProfileRow(label: t('Name', 'নাম'), value: person.name),
@@ -215,7 +215,7 @@ class LenderDetailScreen extends StatelessWidget {
                     ),
                   ],
                   ProfileRow(
-                    label: t('Total loan transactions', 'মোট ঋণের আদান প্রদান'),
+                    label: t('Total loan transactions', 'মোট লেনদেন'),
                     value: person.totalTaka == null
                         ? '—'
                         : formatTaka(person.totalTaka!),
@@ -230,7 +230,7 @@ class LenderDetailScreen extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              QardSectionHeader(t('Lending history', 'ঋণ প্রদান ইতিহাস')),
+              QardSectionHeader(t('Lending history', 'ঋণ প্রদানের ইতিহাস')),
               if (onSaveLoan != null)
                 FilledButton.icon(
                   onPressed: () async {
@@ -254,8 +254,8 @@ class LenderDetailScreen extends StatelessWidget {
               children: [
                 QardEmptyState(
                   icon: Icons.volunteer_activism_outlined,
-                  message: t('No loans given yet', 'কোনো ঋণ প্রদান নেই'),
-                  submessage: t('Add the first one', 'প্রথম প্রদানটি যোগ করুন'),
+                  message: t('No loans given yet', 'এখনো কোনো ঋণ দেওয়া হয়নি'),
+                  submessage: t('Add the first one', 'প্রথম ঋণটি যোগ করুন'),
                 ),
               ],
             )

@@ -133,7 +133,7 @@ class BorrowerDetailScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ProfileRow(
-                    label: t('Borrower', 'ঋণ গ্রহণকারী'),
+                    label: t('Borrower', 'ঋণগ্রহীতা'),
                     value: person.ordinalLabel,
                   ),
                   ProfileRow(label: t('Name', 'নাম'), value: person.name),
@@ -172,7 +172,7 @@ class BorrowerDetailScreen extends StatelessWidget {
                     ),
                   ],
                   ProfileRow(
-                    label: t('Total loan transactions', 'মোট ঋণের আদান প্রদান'),
+                    label: t('Total loan transactions', 'মোট লেনদেন'),
                     value: person.totalTaka == null
                         ? '—'
                         : formatTaka(person.totalTaka!),
@@ -199,7 +199,7 @@ class BorrowerDetailScreen extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              QardSectionHeader(t('Loan history', 'ঋণ ইতিহাস')),
+              QardSectionHeader(t('Loan history', 'ঋণের ইতিহাস')),
               FilledButton.icon(
                 onPressed: () async {
                   final saved = await showLoanDialog(
@@ -221,7 +221,7 @@ class BorrowerDetailScreen extends StatelessWidget {
               children: [
                 QardEmptyState(
                   icon: Icons.receipt_long_outlined,
-                  message: t('No loans yet', 'কোনো ঋণ নেই'),
+                  message: t('No loans yet', 'এখনো কোনো ঋণ নেই'),
                   submessage: t('Add the first loan', 'প্রথম ঋণটি যোগ করুন'),
                 ),
               ],
@@ -253,7 +253,7 @@ class BorrowerDetailScreen extends StatelessWidget {
         : (overdue ? QardColors.danger : QardColors.warning);
     final lines = <String>[
       '${t('Date taken', 'ঋণ গ্রহণের তারিখ')}: ${loan.date}',
-      '${t('Promised repayment date', 'ঋণ পরিশোধের ওয়াদা তারিখ')}: ${loan.promisedDate ?? '—'}',
+      '${t('Promised repayment date', 'পরিশোধের নির্ধারিত তারিখ')}: ${loan.promisedDate ?? '—'}',
       '${t('Repayment date', 'ঋণ পরিশোধের তারিখ')}: ${loan.actualRepaymentDate ?? '—'}',
       if (loan.note.isNotEmpty) '${t('Note', 'মন্তব্য')}: ${loan.note}',
     ];

@@ -89,14 +89,14 @@ class HomeScreen extends StatelessWidget {
                 label: t('Outstanding', 'বাকি আছে'),
                 value: formatTaka(stats.outstanding),
                 icon: Icons.account_balance_wallet_outlined,
-                caption: t('Still to receive', 'এখনো পাওনা'),
+                caption: t('Still to receive', 'এখনো পাওয়া বাকি'),
                 color: stats.outstanding > 0 ? QardColors.warning : null,
               ),
             ),
             const SizedBox(width: QardSpacing.item),
             Expanded(
               child: QardStatCard(
-                label: t('Overdue', 'মেয়াদ পেরিয়েছে'),
+                label: t('Overdue', 'বকেয়া'),
                 value: peopleCount(stats.overduePeople),
                 icon: Icons.schedule,
                 caption: t(
