@@ -20,6 +20,33 @@ jobs:
           cp pubspec.yaml app/pubspec.yaml
           cp analysis_options.yaml app/analysis_options.yaml
           cp -r test/. app/test/
+      - name: Set Bengali app name
+        run: |
+          python3 - <<'PYEOF'
+          import io
+          def patch(path, pairs, required=True):
+              s = io.open(path, encoding='utf-8').read()
+              for old, new in pairs:
+                  assert old in s or not required, (path, old)
+                  s = s.replace(old, new)
+              io.open(path, 'w', encoding='utf-8').write(s)
+              print('patched', path)
+          patch('app/android/app/src/main/AndroidManifest.xml',
+                [('android:label="qard_hasanah"', 'android:label="কর্যে হাসানা"')])
+          patch('app/web/index.html',
+                [('<title>qard_hasanah</title>', '<title>কর্যে হাসানা</title>'),
+                 ('content="qard_hasanah"', 'content="কর্যে হাসানা"')], required=False)
+          patch('app/web/manifest.json',
+                [('"name": "qard_hasanah"', '"name": "কর্যে হাসানা"'),
+                 ('"short_name": "qard_hasanah"', '"short_name": "কর্যে হাসানা"')], required=False)
+          p = 'app/ios/Runner/Info.plist'
+          s = io.open(p, encoding='utf-8').read()
+          if 'CFBundleDisplayName' not in s:
+              s = s.replace('</dict>', '\t<key>CFBundleDisplayName</key>\n\t<string>কর্যে হাসানা</string>\n</dict>', 1)
+              io.open(p, 'w', encoding='utf-8').write(s)
+          print('app name set to কর্যে হাসানা')
+          PYEOF
+  
       - name: Set up release signing
         run: |
           B64="${{ secrets.KEYSTORE_B64_1 }}${{ secrets.KEYSTORE_B64_2 }}${{ secrets.KEYSTORE_B64_3 }}${{ secrets.KEYSTORE_B64_4 }}"
