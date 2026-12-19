@@ -4,7 +4,7 @@ An interest-free loan tracker for groups and individuals, built on Islamic
 principles. A borrower repays only what was borrowed — no interest, no extra
 money, ever.
 
-**Download (Android):** [Qard Hasanah v1.0.1 APK — 20 MB, most phones](https://github.com/MDTowfiqul/our-qard-hasanah/releases/download/v1.0.1/qard-hasanah-v1.0.1-arm64.apk) · [older 32-bit phones](https://github.com/MDTowfiqul/our-qard-hasanah/releases/download/v1.0.1/qard-hasanah-v1.0.1-arm32.apk)
+**Download (Android):** [Qard Hasanah v1.0.2 APK — 20 MB, most phones](https://github.com/MDTowfiqul/our-qard-hasanah/releases/download/v1.0.2/qard-hasanah-v1.0.2-arm64.apk) · [older 32-bit phones](https://github.com/MDTowfiqul/our-qard-hasanah/releases/download/v1.0.2/qard-hasanah-v1.0.2-arm32.apk)
 **Use in browser:** https://mdtowfiqul.github.io/our-qard-hasanah/
 **Website:** https://mdtowfiqul.github.io/our-qard-hasanah/landing/
 
