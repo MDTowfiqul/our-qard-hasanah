@@ -61,6 +61,7 @@ class Workspace {
     required this.members,
     required this.createdAt,
     this.principles,
+    this.historyTitles = const [],
   });
 
   final String id;
@@ -77,6 +78,13 @@ class Workspace {
   /// default text is shown. Stored on the workspace doc as a list
   /// of {titleEn, titleBn, bodyEn, bodyBn}; absent in older docs.
   final List<PrincipleSection>? principles;
+
+  /// Pre-app transaction titles imported with a backup (v1.0.2):
+  /// the recorded Notion-era timeline, shown under 'Earlier
+  /// transactions' on the History screen. Empty for a brand-new
+  /// workspace — History then shows nothing. Stored on the
+  /// workspace doc; only the admin writes it (via import/restore).
+  final List<String> historyTitles;
 
   List<PrincipleSection> get effectivePrinciples =>
       (principles == null || principles!.isEmpty)
@@ -115,7 +123,17 @@ class Workspace {
       members: members,
       createdAt: j['createdAt'] as int? ?? 0,
       principles: _principlesFromJson(j['principles']),
+      historyTitles: _historyTitlesFromJson(j['historyTitles']),
     );
+  }
+
+  static List<String> _historyTitlesFromJson(Object? raw) {
+    if (raw is! List) return const [];
+    return raw
+        .whereType<String>()
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
   }
 
   static List<PrincipleSection>? _principlesFromJson(Object? raw) {
@@ -139,6 +157,7 @@ class Workspace {
     'createdAt': createdAt,
     if (principles != null)
       'principles': principles!.map((s) => s.toJson()).toList(),
+    if (historyTitles.isNotEmpty) 'historyTitles': historyTitles,
   };
 
   Workspace copyWith({
@@ -146,6 +165,7 @@ class Workspace {
     String? inviteKey,
     Map<String, WorkspaceMember>? members,
     List<PrincipleSection>? principles,
+    List<String>? historyTitles,
   }) => Workspace(
     id: id,
     name: name ?? this.name,
@@ -155,6 +175,7 @@ class Workspace {
     members: members ?? this.members,
     createdAt: createdAt,
     principles: principles ?? this.principles,
+    historyTitles: historyTitles ?? this.historyTitles,
   );
 }
 

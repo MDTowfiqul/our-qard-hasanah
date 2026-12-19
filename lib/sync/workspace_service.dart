@@ -63,6 +63,14 @@ abstract class WorkspaceService {
     required List<PrincipleSection> principles,
   });
 
+  /// Admin saves the workspace's imported pre-app history titles
+  /// (v1.0.2). Written on import/restore; members only read them
+  /// through the workspace doc.
+  Future<void> saveHistoryTitles({
+    required String workspaceId,
+    required List<String> historyTitles,
+  });
+
   /// Admin deletes the workspace: invite key, subcollection
   /// documents (best-effort — Firestore has no cascade), then the
   /// workspace document itself.
@@ -270,6 +278,16 @@ class FirestoreWorkspaceService implements WorkspaceService {
   }) async {
     await _workspaces.doc(workspaceId).update({
       'principles': principles.map((s) => s.toJson()).toList(),
+    });
+  }
+
+  @override
+  Future<void> saveHistoryTitles({
+    required String workspaceId,
+    required List<String> historyTitles,
+  }) async {
+    await _workspaces.doc(workspaceId).update({
+      'historyTitles': historyTitles,
     });
   }
 

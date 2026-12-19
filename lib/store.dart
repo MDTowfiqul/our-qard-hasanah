@@ -21,8 +21,10 @@ class QardStore {
     required this.persons,
     required this.loans,
     List<ActivityEvent>? activity,
+    List<String>? historyTitles,
     this.storageKey = legacyStorageKey,
-  }) : activity = activity ?? [];
+  }) : activity = activity ?? [],
+       historyTitles = historyTitles ?? [];
 
   static const String legacyStorageKey = 'qard-hasanah-v1';
   static String keyForWorkspace(String workspaceId) =>
@@ -34,6 +36,21 @@ class QardStore {
   List<Loan> loans;
   // Local activity feed (Task 17). Capped at 200 events, oldest dropped.
   List<ActivityEvent> activity;
+
+  /// Pre-app transaction titles carried by an imported backup
+  /// (v1.0.2) — the Notion-era timeline shown as 'Earlier
+  /// transactions'. Mirrors the workspace doc field of the same
+  /// name; empty for a brand-new workspace.
+  List<String> historyTitles;
+
+  static List<String> _titlesFromJson(Object? raw) {
+    if (raw is! List) return [];
+    return raw
+        .whereType<String>()
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
 
   static Future<QardStore> load({String? workspaceId}) async {
     final key = workspaceId == null
@@ -65,6 +82,7 @@ class QardStore {
         persons: persons,
         loans: loans,
         activity: activity,
+        historyTitles: _titlesFromJson(data['historyTitles']),
         storageKey: key,
       );
     } catch (_) {
@@ -133,6 +151,7 @@ class QardStore {
     'persons': persons.map((e) => e.toJson()).toList(),
     'loans': loans.map((e) => e.toJson()).toList(),
     'activity': activity.map((e) => e.toJson()).toList(),
+    if (historyTitles.isNotEmpty) 'historyTitles': historyTitles,
   });
 
   /// Replace state on success; return false on failure without
@@ -159,6 +178,7 @@ class QardStore {
       persons = newPersons;
       loans = newLoans;
       activity = newActivity;
+      historyTitles = _titlesFromJson(data['historyTitles']);
       return true;
     } catch (_) {
       return false;

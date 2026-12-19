@@ -200,6 +200,22 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
     final isAdmin = _user != null && workspace.isAdmin(_user!.uid);
     SyncService.setWorkspace(workspace.id, isAdmin: isAdmin);
     final store = await QardStore.load(workspaceId: workspace.id);
+    // History titles mirror (v1.0.2): the workspace doc is the
+    // synced source, the store cache carries them offline. The doc
+    // wins, except an admin whose local titles never reached the
+    // doc (offline import) pushes them up so members receive them.
+    if (workspace.historyTitles.isNotEmpty || !isAdmin) {
+      store.historyTitles = workspace.historyTitles;
+    } else if (store.historyTitles.isNotEmpty) {
+      unawaited(
+        _workspaceService
+            .saveHistoryTitles(
+              workspaceId: workspace.id,
+              historyTitles: store.historyTitles,
+            )
+            .catchError((_) {}),
+      );
+    }
     if (!mounted) return;
     setState(() {
       _workspace = workspace;
@@ -594,6 +610,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
         store.persons = legacy.persons;
         store.loans = legacy.loans;
         store.activity = legacy.activity;
+        store.historyTitles = legacy.historyTitles;
         applied = true;
         await QardStore.clearLegacy();
         if (mounted) setState(() => _legacyAvailable = false);
@@ -603,6 +620,27 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
       _recordActivity(action: 'imported backup', personId: '', amountTaka: 0);
       await _refresh();
       await SyncService.pushAll(ws.id, store, includePrivate: _isAdmin);
+      // Imported history titles sync through the workspace doc;
+      // only the admin may write them (rules).
+      if (_isAdminOf(ws)) {
+        unawaited(
+          _workspaceService
+              .saveHistoryTitles(
+                workspaceId: ws.id,
+                historyTitles: store.historyTitles,
+              )
+              .catchError((_) {}),
+        );
+        if (mounted) {
+          final updated = ws.copyWith(historyTitles: store.historyTitles);
+          setState(() {
+            _workspace = updated;
+            _workspaces = [
+              for (final w in _workspaces) w.id == ws.id ? updated : w,
+            ];
+          });
+        }
+      }
     }
   }
 
@@ -791,7 +829,12 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
       ws,
       label: '${t('Before restore', 'ফিরিয়ে আনার আগে')} — ${stampLabel(DateTime.now())}',
     );
+    final previousTitles = store.historyTitles;
     if (!store.importJson(json)) return false;
+    // History titles live on the workspace doc, which only the
+    // admin may write: a member's restore keeps the workspace's
+    // existing titles instead of the backup's.
+    if (!_isAdminOf(ws)) store.historyTitles = previousTitles;
     _recordActivityOn(
       store,
       ws,
@@ -805,6 +848,23 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
     }
     await SyncService.pushAll(ws.id, store, includePrivate: _isAdminOf(ws));
     if (_isAdminOf(ws)) {
+      unawaited(
+        _workspaceService
+            .saveHistoryTitles(
+              workspaceId: ws.id,
+              historyTitles: store.historyTitles,
+            )
+            .catchError((_) {}),
+      );
+      if (_workspace?.id == ws.id && mounted) {
+        final updated = ws.copyWith(historyTitles: store.historyTitles);
+        setState(() {
+          _workspace = updated;
+          _workspaces = [
+            for (final w in _workspaces) w.id == ws.id ? updated : w,
+          ];
+        });
+      }
       final newPersonIds = store.persons.map((p) => p.id).toSet();
       final newLoanIds = store.loans.map((l) => l.id).toSet();
       for (final id in oldLoanIds.difference(newLoanIds)) {
@@ -1057,6 +1117,114 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
     }
   }
 
+  Future<void> _addLender() async {
+    final store = _store;
+    final navContext = _navigatorKey.currentContext;
+    if (store == null || navContext == null) return;
+    final person = await showBorrowerDialog(
+      navContext,
+      null,
+      isAdmin: _isAdmin,
+      forLender: true,
+    );
+    if (!mounted || !navContext.mounted) return;
+    if (person != null) await _savePerson(person, isNew: true);
+  }
+
+  /// Lenders-tab twin of [_addLoan]: pick a lender, then record
+  /// funds they gave (kind 'lend').
+  Future<void> _addFund() async {
+    final store = _store;
+    final navContext = _navigatorKey.currentContext;
+    if (store == null || navContext == null) return;
+    final lenders = store.persons
+        .where((p) => p.isLender)
+        .toList(growable: false);
+    final person = await showModalBottomSheet<Person>(
+      context: navContext,
+      isScrollControlled: true,
+      builder: (context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SheetHeader(title: t('Fund from whom?', 'কার কাছ থেকে তহবিল?')),
+            Flexible(
+              child: lenders.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(t('Add a lender first', 'আগে একজন ঋণদাতা যোগ করুন')),
+                    )
+                  : ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: lenders.length,
+                      itemBuilder: (context, i) {
+                        final p = lenders[i];
+                        return ListTile(
+                          leading: PersonAvatar(p.name),
+                          title: Text(p.name),
+                          subtitle: Text(p.ordinalLabel),
+                          onTap: () => Navigator.pop(context, p),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || !navContext.mounted) return;
+    if (person != null) {
+      final count = store.loans
+          .where((l) => l.personId == person.id && l.kind == 'lend')
+          .length;
+      final loan = await showLoanDialog(
+        navContext,
+        person.id,
+        null,
+        kind: 'lend',
+        ordinal: loanOrdinal(count + 1),
+      );
+      if (!mounted || !navContext.mounted) return;
+      if (loan != null) await _saveLoan(person, loan);
+    }
+  }
+
+  /// The centre + dial follows the tab (v1.0.2): Borrowers offers
+  /// giving a loan and adding a borrower; Lenders offers adding
+  /// funds and adding a lender; Home and History offer all four.
+  List<QardDialAction> _dialActions() {
+    final giveLoan = QardDialAction(
+      icon: Icons.add_circle_outline,
+      label: t('Give loan', 'ঋণ দিন'),
+      onTap: _addLoan,
+    );
+    final newBorrower = QardDialAction(
+      icon: Icons.person_add_outlined,
+      label: t('New borrower', 'নতুন ঋণ গ্রহণকারী'),
+      onTap: _addBorrower,
+    );
+    final addFund = QardDialAction(
+      icon: Icons.account_balance_wallet_outlined,
+      label: t('Add fund', 'তহবিল যোগ করুন'),
+      onTap: _addFund,
+    );
+    final newLender = QardDialAction(
+      icon: Icons.person_add_alt_1_outlined,
+      label: t('New lender', 'নতুন ঋণদাতা'),
+      onTap: _addLender,
+    );
+    switch (_tab) {
+      case 1:
+        return [giveLoan, newBorrower];
+      case 2:
+        return [addFund, newLender];
+      default:
+        return [giveLoan, newBorrower, addFund, newLender];
+    }
+  }
+
   // ---- Build ----------------------------------------------------------
 
   @override
@@ -1161,20 +1329,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
         ],
       ),
       body: _body(store),
-      floatingActionButton: QardSpeedDial(
-        actions: [
-          QardDialAction(
-            icon: Icons.person_add_outlined,
-            label: t('New borrower', 'নতুন ঋণ গ্রহণকারী'),
-            onTap: _addBorrower,
-          ),
-          QardDialAction(
-            icon: Icons.add_circle_outline,
-            label: t('Add loan', 'ঋণ যোগ করুন'),
-            onTap: _addLoan,
-          ),
-        ],
-      ),
+      floatingActionButton: QardSpeedDial(actions: _dialActions()),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       bottomNavigationBar: BottomAppBar(
         shape: const CircularNotchedRectangle(),
@@ -1352,9 +1507,14 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
           persons: store.persons,
           loans: store.loans,
           onOpenPerson: _openLender,
+          onAddLender: _addLender,
         );
       case 3:
-        return HistoryScreen(persons: store.persons, loans: store.loans);
+        return HistoryScreen(
+          persons: store.persons,
+          loans: store.loans,
+          historyTitles: store.historyTitles,
+        );
       case 0:
       default:
         return Column(
