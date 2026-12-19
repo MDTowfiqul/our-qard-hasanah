@@ -993,7 +993,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
             content: Text(
               t(
                 'Group created. Invite key: $key',
-                'দল তৈরি হয়েছে। যোগদানের চাবি: $key',
+                'দল তৈরি হয়েছে। আমন্ত্রণ কোড: $key',
               ),
             ),
           ),
@@ -1009,11 +1009,11 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
     final key = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(t('Join with a key', 'চাবি দিয়ে যোগ দিন')),
+        title: Text(t('Join with a key', 'কোড দিয়ে যোগ দিন')),
         content: TextField(
           controller: controller,
           decoration: InputDecoration(
-            labelText: t('Invite key', 'যোগদানের চাবি'),
+            labelText: t('Invite key', 'আমন্ত্রণ কোড'),
           ),
         ),
         actions: [
@@ -1202,7 +1202,7 @@ class _QardHasanahAppState extends State<QardHasanahApp> {
     );
     final newBorrower = QardDialAction(
       icon: Icons.person_add_outlined,
-      label: t('New borrower', 'নতুন ঋণ গ্রহণকারী'),
+      label: t('New borrower', 'নতুন ঋণগ্রহীতা'),
       onTap: _addBorrower,
     );
     final addFund = QardDialAction(

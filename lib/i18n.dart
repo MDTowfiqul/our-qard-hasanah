@@ -17,8 +17,15 @@ bool get isBn => langNotifier.value == 'bn';
 /// Pick the string for the current language.
 String t(String en, String bn) => isBn ? bn : en;
 
+/// Bengali digits (০১২৩৪৫৬৭৮৯) for numbers inside Bengali text,
+/// matching the Notion timeline's style (২৫০০ টাকা).
+String bnDigits(Object n) => n
+    .toString()
+    .replaceAllMapped(RegExp(r'[0-9]'), (m) => '০১২৩৪৫৬৭৮৯'[int.parse(m[0]!)]);
+
 /// '1 person' / '2 people' style counts in both languages.
-String peopleCount(int n) => isBn ? '$n জন' : (n == 1 ? '1 person' : '$n people');
+String peopleCount(int n) =>
+    isBn ? '${bnDigits(n)} জন' : (n == 1 ? '1 person' : '$n people');
 
 /// Load the persisted language (default English). Never throws.
 Future<void> loadLanguage() async {

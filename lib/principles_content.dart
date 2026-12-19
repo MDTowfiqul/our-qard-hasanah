@@ -96,7 +96,7 @@ const List<PrincipleSection> defaultPrinciples = [
         'একটি ঋণ চলমান থাকতে ঋণগ্রহীতা অন্য সদস্যের কাছ থেকে নতুন ঋণ নেবেন না। প্রথমটি শেষ হওয়ার পর, অথবা প্রকৃত জরুরি প্রয়োজনে সদস্যদের স্পষ্ট সম্মতিতে, দ্বিতীয় ঋণ বিবেচনা করা হবে।\n\n'
         'প্রতিটি ঋণের থাকবে: পরিমাণ, গ্রহণের তারিখ, পরিশোধের ওয়াদা তারিখ এবং অবগত একজন সাক্ষী। টাকা হস্তান্তরের আগে বা সময়েই এগুলো লিখে রাখা হবে — ঋণ লিখে রাখার নির্দেশ অনুযায়ী (২:২৮২)।\n\n'
         'ঋণের সাথে কোনো সুদ, ফি, উপহার বা অনুগ্রহ জুড়ে দেওয়া যাবে না — আগে, মাঝে বা শর্ত হিসেবে। পরে ঋণগ্রহীতা কৃতজ্ঞতাবশত স্বেচ্ছায় কিছু দিতে চাইলে, যা কখনো চাওয়া, আশা করা বা প্রচলিত নয়, তা তার নিজের সিদ্ধান্ত; আমাদের নীতি হলো কিছুই আশা করা হবে না।\n\n'
-        'ঋণের পরিমাণ আস্থা ও রেকর্ড অনুযায়ী হবে: মেয়াদ পেরিয়েছেন এমন সদস্য (হলুদ কার্ড) বড় ঋণ পাবেন না; লাল কার্ডধারী সদস্য সদস্যদের সিদ্ধান্ত ছাড়া ঋণ পাবেন না।',
+        'ঋণের পরিমাণ আস্থা ও রেকর্ড অনুযায়ী হবে: বকেয়ান এমন সদস্য (হলুদ কার্ড) বড় ঋণ পাবেন না; লাল কার্ডধারী সদস্য সদস্যদের সিদ্ধান্ত ছাড়া ঋণ পাবেন না।',
   ),
   PrincipleSection(
     titleEn: '4. Management Policy',
@@ -114,7 +114,7 @@ const List<PrincipleSection> defaultPrinciples = [
   ),
   PrincipleSection(
     titleEn: '5. Lender Policy',
-    titleBn: '৫. ঋণ প্রদানকারী/দাতা নীতি',
+    titleBn: '৫. ঋণদাতা নীতি',
     bodyEn:
         'Lend only what you can afford to wait for. A Qard Hasanah is given expecting reward from Allah; the lender should not lend money whose delay would harm his own family\'s needs.\n\n'
         'The lender sets no condition beyond repayment of the same amount by the agreed date. He does not ask for, hint at, or accept a stipulated benefit, and he avoids accepting gifts from the borrower while the loan is outstanding if they could be tied to the loan.\n\n'
@@ -128,7 +128,7 @@ const List<PrincipleSection> defaultPrinciples = [
   ),
   PrincipleSection(
     titleEn: '6. Borrower Policy',
-    titleBn: '৬. ঋণ গ্রহণকারী নীতি',
+    titleBn: '৬. ঋণগ্রহীতা নীতি',
     bodyEn:
         'Borrow only for a genuine need, and only the amount the need requires. Before borrowing, discuss it with the members honestly — the purpose, the amount, and how repayment will happen.\n\n'
         'Repay by the promised date. Keeping a promise is part of faith, and the Prophet ﷺ praised those best in repayment (Sahih al-Bukhari 2393). A borrower who can pay but delays commits injustice (Sahih al-Bukhari 2400; Sahih Muslim 1564) and earns a yellow card under our rule.\n\n'

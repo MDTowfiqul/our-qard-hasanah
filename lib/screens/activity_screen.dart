@@ -41,7 +41,7 @@ class ActivityScreen extends StatelessWidget {
       children: [
         QardScreenHeader(
           title: t('Activity', 'কার্যকলাপ'),
-          subtitle: t('${sorted.length} updates', '${sorted.length}টি আপডেট'),
+          subtitle: t('${sorted.length} updates', '${bnDigits(sorted.length)}টি আপডেট'),
         ),
         const SizedBox(height: QardSpacing.item),
         if (sorted.isEmpty)

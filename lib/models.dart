@@ -258,11 +258,11 @@ class HistoryEvent {
       title: repaid
           ? t(
               'Repaid ${formatTaka(loan.amountTaka)} to ${person.name}',
-              '${person.ordinalLabel}কে ${loan.amountTaka} টাকা ফেরত প্রদান',
+              '${person.ordinalLabel}কে ${bnDigits(loan.amountTaka)} টাকা ফেরত প্রদান',
             )
           : t(
               'Loan of ${formatTaka(loan.amountTaka)} to ${person.name}',
-              '${person.ordinalLabel}কে ${loan.amountTaka} টাকা ঋণ প্রদান',
+              '${person.ordinalLabel}কে ${bnDigits(loan.amountTaka)} টাকা ঋণ প্রদান',
             ),
     );
   }
