@@ -43,7 +43,7 @@ void main() {
     expect(mine.describe(), contains('recorded a repayment of'));
     langNotifier.value = 'bn';
     expect(mine.describe(), startsWith('আপনি'));
-    expect(mine.describe(), contains('পরিশোধ রেকর্ড করেছেন'));
+    expect(mine.describe(), contains('পরিশোধ যোগ করেছেন'));
   });
 
   test('derived activity never shows 1970 for created=0 loans', () {
