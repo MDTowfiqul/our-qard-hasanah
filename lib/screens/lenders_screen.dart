@@ -17,11 +17,13 @@ class LendersScreen extends StatelessWidget {
     required this.persons,
     required this.loans,
     required this.onOpenPerson,
+    this.onAddLender,
   });
 
   final List<Person> persons;
   final List<Loan> loans;
   final void Function(Person) onOpenPerson;
+  final VoidCallback? onAddLender;
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +39,8 @@ class LendersScreen extends StatelessWidget {
             '${lenders.length} management members',
             '${lenders.length} জন পরিচালনা সদস্য',
           ),
+          actionLabel: t('Add', 'যোগ করুন'),
+          onAction: onAddLender,
         ),
         const SizedBox(height: QardSpacing.item),
         Row(
@@ -71,6 +75,12 @@ class LendersScreen extends StatelessWidget {
         const SizedBox(height: QardSpacing.item),
         QardLedger(
           children: [
+            if (lenders.isEmpty)
+              QardEmptyState(
+                icon: Icons.handshake_outlined,
+                message: t('No lenders yet', 'কোনো ঋণদাতা নেই'),
+                submessage: t('Add the first lender', 'প্রথম ঋণদাতা যোগ করুন'),
+              ),
             for (final person in lenders)
               ListTile(
                 leading: PersonAvatar(person.name),
@@ -132,6 +142,7 @@ class LenderDetailScreen extends StatelessWidget {
                   context,
                   person,
                   isAdmin: isAdmin,
+                  forLender: true,
                 );
                 if (saved != null) onSavePerson!(saved);
               },

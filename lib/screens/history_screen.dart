@@ -3,23 +3,26 @@ import 'package:flutter/material.dart';
 
 import '../i18n.dart';
 import '../models.dart';
-import '../seed.dart';
 import '../theme.dart';
 import '../widgets/qard_components.dart';
 
 /// লেনদেনের ইতিহাস: chronological list (newest first) of events
-/// derived from loans via [HistoryEvent.fromLoan], followed by the
-/// recorded Notion history titles under 'আগের লেনদেন'. Rows are
-/// HisabBoi transaction rows inside one white card per section.
+/// derived from loans via [HistoryEvent.fromLoan]. When the
+/// workspace carries imported pre-app titles ([historyTitles],
+/// v1.0.2) they follow under 'আগের লেনদেন'; a brand-new workspace
+/// has none, so its History is empty. Rows are HisabBoi
+/// transaction rows inside one white card per section.
 class HistoryScreen extends StatelessWidget {
   const HistoryScreen({
     super.key,
     required this.persons,
     required this.loans,
+    this.historyTitles = const [],
   });
 
   final List<Person> persons;
   final List<Loan> loans;
+  final List<String> historyTitles;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +33,6 @@ class HistoryScreen extends StatelessWidget {
       if (person != null) events.add(HistoryEvent.fromLoan(loan, person));
     }
     events.sort((a, b) => b.date.compareTo(a.date));
-    final oldTitles = seedHistoryTitles();
     final scheme = Theme.of(context).colorScheme;
 
     return ListView(
@@ -81,18 +83,20 @@ class HistoryScreen extends StatelessWidget {
                 ),
             ],
           ),
-        const SizedBox(height: QardSpacing.section),
-        QardSectionHeader(t('Earlier transactions', 'আগের লেনদেন')),
-        QardLedger(
-          children: [
-            for (final title in oldTitles)
-              ListTile(
-                leading: const TintedIconSquare(
-                    icon: Icons.history_outlined, size: 44),
-                title: Text(title),
-              ),
-          ],
-        ),
+        if (historyTitles.isNotEmpty) ...[
+          const SizedBox(height: QardSpacing.section),
+          QardSectionHeader(t('Earlier transactions', 'আগের লেনদেন')),
+          QardLedger(
+            children: [
+              for (final title in historyTitles)
+                ListTile(
+                  leading: const TintedIconSquare(
+                      icon: Icons.history_outlined, size: 44),
+                  title: Text(title),
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }

@@ -154,11 +154,15 @@ Widget _dateField({
 /// family/address/witness, WhatsApp/Messenger/Telegram) are shown
 /// only to the workspace admin — non-admin members edit the public
 /// fields (name, status, expense category) and never see the rest.
-/// Name is required.
+/// Name is required. With [forLender] the sheet creates a lender
+/// instead: borrower-only fields (status, expense category,
+/// witness) are hidden and a new person gets the lender role;
+/// editing keeps the person's existing roles either way.
 Future<Person?> showBorrowerDialog(
   BuildContext context,
   Person? existing, {
   bool isAdmin = true,
+  bool forLender = false,
 }) {
   final name = TextEditingController(text: existing?.name ?? '');
   final father = TextEditingController(
@@ -192,35 +196,41 @@ Future<Person?> showBorrowerDialog(
         child: _sheetScaffold(
           context: context,
           title: existing == null
-              ? t('New borrower', 'নতুন ঋণ গ্রহণকারী')
-              : t('Edit borrower', 'ঋণ গ্রহণকারী সম্পাদনা'),
+              ? (forLender
+                    ? t('New lender', 'নতুন ঋণদাতা')
+                    : t('New borrower', 'নতুন ঋণ গ্রহণকারী'))
+              : (forLender
+                    ? t('Edit lender', 'ঋণদাতা সম্পাদনা')
+                    : t('Edit borrower', 'ঋণ গ্রহণকারী সম্পাদনা')),
           fields: [
             TextField(
               controller: name,
               decoration: InputDecoration(labelText: t('Name', 'নাম')),
             ),
-            const SizedBox(height: 4),
-            DropdownButtonFormField<String>(
-              initialValue: status,
-              decoration: InputDecoration(labelText: t('Status', 'অবস্থা')),
-              items: const [
-                'Done',
-                'In progress',
-                'Not started',
-              ]
-                  .map(
-                    (s) =>
-                        DropdownMenuItem(value: s, child: Text(statusLabel(s))),
-                  )
-                  .toList(),
-              onChanged: (v) => setState(() => status = v ?? status),
-            ),
-            TextField(
-              controller: expense,
-              decoration: InputDecoration(
-                labelText: t('Expense category', 'খরচের খাত'),
+            if (!forLender) ...[
+              const SizedBox(height: 4),
+              DropdownButtonFormField<String>(
+                initialValue: status,
+                decoration: InputDecoration(labelText: t('Status', 'অবস্থা')),
+                items: const [
+                  'Done',
+                  'In progress',
+                  'Not started',
+                ]
+                    .map(
+                      (s) =>
+                          DropdownMenuItem(value: s, child: Text(statusLabel(s))),
+                    )
+                    .toList(),
+                onChanged: (v) => setState(() => status = v ?? status),
               ),
-            ),
+              TextField(
+                controller: expense,
+                decoration: InputDecoration(
+                  labelText: t('Expense category', 'খরচের খাত'),
+                ),
+              ),
+            ],
             if (isAdmin) ...[
               const SizedBox(height: 12),
               Row(
@@ -240,7 +250,9 @@ Future<Person?> showBorrowerDialog(
                 controller: phone,
                 keyboardType: TextInputType.phone,
                 decoration: InputDecoration(
-                  labelText: t('Borrower mobile number', 'ঋণ গ্রহনকারীর মোবাইল নম্বর'),
+                  labelText: forLender
+                      ? t('Mobile number', 'মোবাইল নম্বর')
+                      : t('Borrower mobile number', 'ঋণ গ্রহনকারীর মোবাইল নম্বর'),
                 ),
               ),
               TextField(
@@ -274,19 +286,21 @@ Future<Person?> showBorrowerDialog(
                   labelText: t('Father / husband name', 'পিতা/স্বামীর নাম'),
                 ),
               ),
-              TextField(
-                controller: witness,
-                decoration: InputDecoration(
-                  labelText: t('Witness name', 'সাক্ষীর নাম'),
+              if (!forLender) ...[
+                TextField(
+                  controller: witness,
+                  decoration: InputDecoration(
+                    labelText: t('Witness name', 'সাক্ষীর নাম'),
+                  ),
                 ),
-              ),
-              TextField(
-                controller: witnessPhone,
-                keyboardType: TextInputType.phone,
-                decoration: InputDecoration(
-                  labelText: t('Witness mobile', 'সাক্ষীর মোবাইল নম্বর'),
+                TextField(
+                  controller: witnessPhone,
+                  keyboardType: TextInputType.phone,
+                  decoration: InputDecoration(
+                    labelText: t('Witness mobile', 'সাক্ষীর মোবাইল নম্বর'),
+                  ),
                 ),
-              ),
+              ],
               TextField(
                 controller: present,
                 decoration: InputDecoration(
@@ -323,7 +337,7 @@ Future<Person?> showBorrowerDialog(
                 presentAddress: present.text.trim(),
                 permanentAddress: permanent.text.trim(),
                 totalTaka: existing?.totalTaka,
-                roles: existing?.roles ?? {'borrower'},
+                roles: existing?.roles ?? (forLender ? {'lender'} : {'borrower'}),
                 created:
                     existing?.created ?? DateTime.now().millisecondsSinceEpoch,
                 whatsapp: isAdmin
