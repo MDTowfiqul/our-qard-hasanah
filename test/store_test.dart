@@ -54,4 +54,28 @@ void main() {
     final s = await QardStore.load();
     expect(s.importJson('not json'), isFalse);
   });
+
+  test('history titles round-trip through export and import', () async {
+    SharedPreferences.setMockInitialValues({});
+    final s = await QardStore.load();
+    s.historyTitles = ['করযে হাসানা সংগঠনের যাত্রা শুরু', '১ম ব্যক্তিকে ২৫০০ টাকা ঋণ প্রদান'];
+    final json = s.exportJson();
+    expect(json, contains('historyTitles'));
+    final s2 = QardStore(persons: [], loans: []);
+    expect(s2.importJson(json), isTrue);
+    expect(s2.historyTitles, s.historyTitles);
+    await s.save();
+    expect((await QardStore.load()).historyTitles, s.historyTitles);
+  });
+
+  test('old backups without historyTitles import as empty history', () async {
+    SharedPreferences.setMockInitialValues({});
+    final s = QardStore(persons: [], loans: []);
+    expect(
+      s.importJson('{"version":1,"persons":[],"loans":[],"activity":[]}'),
+      isTrue,
+    );
+    expect(s.historyTitles, isEmpty);
+    expect(s.exportJson(), isNot(contains('historyTitles')));
+  });
 }

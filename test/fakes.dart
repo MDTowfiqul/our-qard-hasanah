@@ -212,6 +212,18 @@ class FakeWorkspaceService implements WorkspaceService {
   }
 
   @override
+  Future<void> saveHistoryTitles({
+    required String workspaceId,
+    required List<String> historyTitles,
+  }) async {
+    for (var i = 0; i < workspaces.length; i++) {
+      if (workspaces[i].id == workspaceId) {
+        workspaces[i] = workspaces[i].copyWith(historyTitles: historyTitles);
+      }
+    }
+  }
+
+  @override
   Future<void> deleteWorkspace({required Workspace workspace}) async {
     workspaces.removeWhere((w) => w.id == workspace.id);
   }

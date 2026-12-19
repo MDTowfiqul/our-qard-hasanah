@@ -148,6 +148,31 @@ void main() {
     expect(back.memberUids, containsAll(['u1', 'u2']));
     expect(back.members['u2']!.name, 'Tamim');
     expect(back.isPersonal, isFalse);
+    expect(back.historyTitles, isEmpty);
+  });
+
+  test('workspace history titles round-trip; absent means empty', () {
+    final w = Workspace(
+      id: 'w1',
+      name: 'Qard Hasanah',
+      kind: 'group',
+      inviteKey: 'ABC123',
+      adminUid: 'u1',
+      members: const {},
+      createdAt: 1,
+      historyTitles: const ['যাত্রা শুরু', '১ম ব্যক্তিকে ২৫০০ টাকা ঋণ প্রদান'],
+    );
+    final back = Workspace.fromJson(w.toJson());
+    expect(back.historyTitles, w.historyTitles);
+    final bare = Workspace.fromJson({
+      'id': 'w2',
+      'name': 'Fresh',
+      'kind': 'group',
+      'adminUid': 'u1',
+      'members': <String, dynamic>{},
+      'historyTitles': ['  ', 42, 'ঠিক আছে'],
+    });
+    expect(bare.historyTitles, ['ঠিক আছে']);
   });
 
   test('only the admin can delete; members are members by uid', () {

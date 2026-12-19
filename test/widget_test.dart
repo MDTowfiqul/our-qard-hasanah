@@ -144,6 +144,68 @@ void main() {
     await tester.tap(find.byIcon(Icons.history_outlined));
     await tester.pumpAndSettle();
     expect(find.textContaining('Loan of'), findsWidgets);
+    // No imported titles in this workspace: no Earlier section.
+    expect(find.text('Earlier transactions'), findsNothing);
+  });
+
+  testWidgets('history shows Earlier transactions only with imported titles',
+      (tester) async {
+    final ws = testGroupWorkspace();
+    final store = QardStore(
+      persons: seedPersons(),
+      loans: seedLoans(),
+      historyTitles: const ['করযে হাসানা সংগঠনের যাত্রা শুরু'],
+      storageKey: QardStore.keyForWorkspace(ws.id),
+    );
+    SharedPreferences.setMockInitialValues({
+      'qard-hasanah-onboarded': true,
+      store.storageKey: store.exportJson(),
+    });
+    await tester.pumpWidget(
+      QardHasanahApp(
+        auth: FakeAuthService(_user),
+        workspaces: FakeWorkspaceService([
+          ws.copyWith(
+            historyTitles: const ['করযে হাসানা সংগঠনের যাত্রা শুরু'],
+          ),
+        ]),
+        backups: FakeBackupService(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.history_outlined));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Earlier transactions'),
+      200,
+    );
+    expect(find.text('Earlier transactions'), findsOneWidget);
+    expect(find.text('করযে হাসানা সংগঠনের যাত্রা শুরু'), findsOneWidget);
+  });
+
+  testWidgets('centre + follows the tab: borrowers vs lenders actions',
+      (tester) async {
+    await pumpSignedIn(tester);
+    // Borrowers tab.
+    await tester.tap(find.byIcon(Icons.people_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Give loan'), findsOneWidget);
+    expect(find.text('New borrower'), findsOneWidget);
+    expect(find.text('Add fund'), findsNothing);
+    expect(find.text('New lender'), findsNothing);
+    // Close the dial, switch to Lenders.
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.handshake_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Add fund'), findsOneWidget);
+    expect(find.text('New lender'), findsOneWidget);
+    expect(find.text('Give loan'), findsNothing);
+    expect(find.text('New borrower'), findsNothing);
   });
 
   testWidgets('principles shows the 8 sections and the workspace members', (
@@ -223,8 +285,8 @@ void main() {
     await tester.tap(find.byTooltip('Add'));
     await tester.pumpAndSettle();
     expect(find.text('New borrower'), findsOneWidget);
-    expect(find.text('Add loan'), findsOneWidget);
-    await tester.tap(find.text('Add loan'));
+    expect(find.text('Give loan'), findsOneWidget);
+    await tester.tap(find.text('Give loan'));
     await tester.pumpAndSettle();
     expect(find.text('Loan for whom?'), findsOneWidget);
   });
