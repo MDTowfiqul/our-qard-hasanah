@@ -462,10 +462,10 @@ class CardBadges extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (cards.red > 0) {
-      return _pill(context, t('Red ${cards.red}', 'লাল ${cards.red}'), QardColors.cardRed);
+      return _pill(context, t('Red ${cards.red}', 'লাল ${bnDigits(cards.red)}'), QardColors.cardRed);
     }
     if (cards.yellow > 0) {
-      return _pill(context, t('Yellow ${cards.yellow}', 'হলুদ ${cards.yellow}'), QardColors.cardYellow);
+      return _pill(context, t('Yellow ${cards.yellow}', 'হলুদ ${bnDigits(cards.yellow)}'), QardColors.cardYellow);
     }
     return const SizedBox.shrink();
   }

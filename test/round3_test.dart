@@ -98,7 +98,7 @@ void main() {
       expect(t('Home', 'হোম'), 'হোম');
       expect(statusLabel('Done'), 'সম্পন্ন');
       expect(statusLabel('In progress'), 'চলমান');
-      expect(peopleCount(3), '3 জন');
+      expect(peopleCount(3), '৩ জন');
     });
 
     testWidgets('English default; Bengali switch renders Bengali UI', (

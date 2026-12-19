@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:qard_hasanah/models.dart';
+import 'package:qard_hasanah/i18n.dart';
 import 'package:qard_hasanah/store.dart';
 
 void main() {
@@ -77,5 +78,11 @@ void main() {
     );
     expect(s.historyTitles, isEmpty);
     expect(s.exportJson(), isNot(contains('historyTitles')));
+  });
+
+  test('bnDigits converts Latin digits to Bengali digits', () {
+    expect(bnDigits(2500), '২৫০০');
+    expect(bnDigits(0), '০');
+    expect(bnDigits('2026'), '২০২৬');
   });
 }

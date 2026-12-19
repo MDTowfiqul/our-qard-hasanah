@@ -46,7 +46,7 @@ class ActivityEvent {
 
   static const _actionBn = {
     'added loan': 'ঋণ যোগ করেছেন',
-    'recorded repayment': 'পরিশোধ রেকর্ড করেছেন',
+    'recorded repayment': 'পরিশোধ যোগ করেছেন',
     'edited loan': 'ঋণ সম্পাদনা করেছেন',
     'deleted loan': 'ঋণ মুছে ফেলেছেন',
     'added borrower': 'নতুন ঋণগ্রহীতা যোগ করেছেন',

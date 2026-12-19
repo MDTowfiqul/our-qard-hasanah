@@ -273,7 +273,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 ListTile(
                   leading: const Icon(Icons.key_outlined),
-                  title: Text(t('Join with a key', 'চাবি দিয়ে যোগ দিন')),
+                  title: Text(t('Join with a key', 'কোড দিয়ে যোগ দিন')),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: widget.onJoinGroup,
                 ),
@@ -465,7 +465,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             controller: controller,
             maxLines: 6,
             decoration: InputDecoration(
-              hintText: t('Paste the backup here', 'ব্যাকআপটি এখানে বসান'),
+              hintText: t('Paste the backup here', 'ব্যাকআপটি এখানে পেস্ট করুন'),
               border: const OutlineInputBorder(),
             ),
           ),

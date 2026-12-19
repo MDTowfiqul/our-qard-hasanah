@@ -182,7 +182,7 @@ class _WorkspaceSetupScreenState extends State<WorkspaceSetupScreen> {
                       controller: _joinKey,
                       textCapitalization: TextCapitalization.characters,
                       decoration: InputDecoration(
-                        labelText: t('Key', 'চাবি'),
+                        labelText: t('Key', 'কোড'),
                         hintText: t('e.g. K7M2QX', 'যেমন: K7M2QX'),
                       ),
                     ),
@@ -258,7 +258,7 @@ class _WorkspaceSetupScreenState extends State<WorkspaceSetupScreen> {
                               decoration: InputDecoration(
                                 hintText: t(
                                   'Paste the backup here',
-                                  'ব্যাকআপটি এখানে বসান',
+                                  'ব্যাকআপটি এখানে পেস্ট করুন',
                                 ),
                                 border: const OutlineInputBorder(),
                               ),
@@ -367,7 +367,7 @@ class _WorkspaceSetupScreenState extends State<WorkspaceSetupScreen> {
               Clipboard.setData(ClipboardData(text: key));
               Navigator.pop(dialogContext);
             },
-            child: Text(t('Copy key', 'চাবি কপি করুন')),
+            child: Text(t('Copy key', 'কোড কপি করুন')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext),
